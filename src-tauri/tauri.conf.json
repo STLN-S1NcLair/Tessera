@@ -4,8 +4,8 @@
   "identifier": "net.st1n.tessera",
   "build": {
     "frontendDist": "../dist",
-    "beforeBuildCommand": "npm run build",
-    "beforeDevCommand": "npm run build"
+    "beforeBuildCommand": "npm run build && node scripts/collect-licenses.cjs",
+    "beforeDevCommand": "npm run build && node scripts/collect-licenses.cjs"
   },
   "app": {
     "windows": [
@@ -24,9 +24,19 @@
     }
   },
   "bundle": {
-    "active": false,
+    "active": true,
     "icon": [
       "icons/icon.ico"
-    ]
+    ],
+    "targets": [
+      "nsis"
+    ],
+    "publisher": "371tti",
+    "license": "MIT",
+    "licenseFile": "../LICENSE",
+    "resources": {
+      "../dist/THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md",
+      "../dist/licenses/": "licenses/"
+    }
   }
 }

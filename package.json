@@ -4,9 +4,15 @@
   "private": true,
   "scripts": {
     "build": "node scripts/build.cjs",
-    "desktop": "npm run build && cargo run --manifest-path src-tauri/Cargo.toml --features custom-protocol",
+    "desktop": "npm run build && node scripts/collect-licenses.cjs && cargo run --manifest-path src-tauri/Cargo.toml --features custom-protocol --locked",
     "preview": "npm run build && node scripts/preview.cjs",
     "test": "node core-test.cjs",
-    "design:update": "git submodule update --init --remote -- vendor/frame-css && npm run build"
+    "design:update": "git submodule update --init --remote -- vendor/frame-css && npm run build",
+    "tauri": "tauri",
+    "release:windows": "tauri build --bundles nsis --target x86_64-pc-windows-msvc -- --locked"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
   }
 }
