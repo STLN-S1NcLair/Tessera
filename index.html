@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Tessera | Palette Studio</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#171a21;--panel:#20242d;--input:#181c24;--line:#353b47;--line2:#46505e;--muted:#929aa9;--ink:#e9ebef;--accent:#8cd6bd;--danger:#db8d8d;font:14px/1.45 "Segoe UI","Yu Gothic UI",sans-serif;color:var(--ink);background:var(--bg)}
+body{margin:0}button,input,select{font:inherit;color:inherit;background:var(--input);border:1px solid var(--line2);border-radius:3px;min-height:30px}
+button{padding:5px 9px;cursor:pointer;white-space:nowrap}button:hover{border-color:var(--accent);color:var(--accent)}button:disabled{opacity:.4;cursor:not-allowed}button.primary{background:var(--accent);border-color:var(--accent);color:#12251f;font-weight:650}button.primary:hover{background:#b6ead8;color:#12251f}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}input[type=text],input[type=number],select{padding:5px 8px;min-width:0}input[type=color]{padding:2px;width:34px;min-width:34px;cursor:pointer}input[type=range]{accent-color:var(--accent);width:100%;min-height:22px}
+h1,h2,h3,p{margin:0}h2{font-size:13px;font-weight:650;letter-spacing:.065em}h3{font-size:12px;font-weight:650}
+header.top{height:58px;display:flex;align-items:center;gap:16px;padding:0 18px;background:#20242d;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:3}
+.brand{display:flex;align-items:center;gap:9px;font-size:23px;letter-spacing:.14em;font-weight:700;line-height:1}.brand-mark{display:grid;grid-template-columns:repeat(2,9px);gap:2px;transform:rotate(45deg);margin:0 6px}.brand-mark i{height:9px;background:var(--accent)}.brand-mark i:nth-child(2){opacity:.60}.brand-mark i:nth-child(3){opacity:.35}.brand-mark i:nth-child(4){opacity:.78}.subtitle{font-size:12px;color:var(--muted);border-left:1px solid var(--line2);padding-left:14px}
+.top-tools{margin-left:auto;display:flex;gap:7px;align-items:center}.hide{display:none!important}.status{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app{max-width:1800px;margin:auto;display:grid;grid-template-columns:260px minmax(0,1fr);min-height:calc(100vh - 58px)}
+.sidebar{border-right:1px solid var(--line);padding:15px 12px;display:flex;flex-direction:column;gap:12px}.main{min-width:0;padding:15px 15px 20px;display:grid;gap:14px;align-content:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:4px;min-width:0}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:11px 13px;border-bottom:1px solid var(--line);min-height:43px}.panel-body{padding:12px}
+.small{font-size:12px;color:var(--muted);line-height:1.5}.tiny{font-size:11px;color:var(--muted)}.accent{color:var(--accent)}
+.row{display:flex;align-items:center;gap:8px;min-width:0}.wrap{flex-wrap:wrap}.spacer{flex:1}.group-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;border:1px solid var(--line);padding:9px;margin-bottom:7px;cursor:pointer;background:#20242d;border-radius:3px}.group-row:hover{border-color:var(--line2)}.group-row.active{border-color:var(--accent);background:#26312f}.group-name{font-size:14px;font-weight:650;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.group-count{font-size:11px;color:var(--muted)}.ramp-mini{grid-column:1/-1;display:flex;height:25px;min-width:0;border:1px solid #10141a}.ramp-mini>i{flex:1;min-width:0}.group-actions{display:flex;gap:6px;flex-wrap:wrap}
+.tab{display:flex;gap:3px;flex-wrap:wrap}.tab button{background:#262b35;border:1px solid var(--line);padding:6px 11px}.tab button.active{border-color:var(--accent);color:var(--accent);background:#25322f}
+.editor-grid{display:grid;grid-template-columns:minmax(355px,1fr) minmax(250px,320px);gap:12px}.left-editor,.right-editor{min-width:0}.left-editor{padding:10px 12px 12px}.right-editor{border-left:1px solid var(--line);padding:10px 12px 12px;display:flex;flex-direction:column;gap:12px}
+.graph-holder{position:relative}.graph{width:100%;height:340px;display:block;background:#171a21;border:1px solid var(--line);touch-action:none;cursor:crosshair}.huebar{width:100%;height:77px;display:block;touch-action:none;cursor:ew-resize}
+.graph-controls{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center}.graph-legend{display:flex;gap:16px;align-items:center;font-size:11px;color:var(--muted);margin:6px 0}.legend-control{height:9px;width:9px;border:1px solid var(--accent);display:inline-block;transform:rotate(45deg);margin-right:5px}.legend-sample{height:10px;width:10px;border:1px solid white;background:#987baf;display:inline-block;border-radius:50%;margin-right:5px}.legend-gamut{width:11px;height:9px;display:inline-block;background:#4c4d57;border:1px dashed #747a89;margin-right:5px}
+.fieldset{border:1px solid var(--line);background:#1c2029;padding:10px;display:grid;gap:8px;border-radius:3px}.fieldset-title{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600;color:var(--ink);font-size:12px}.formgrid{display:grid;grid-template-columns:88px minmax(0,1fr);align-items:center;gap:7px;font-size:12px}.formgrid label{color:var(--muted)}.formgrid input[type=number],.formgrid select,.formgrid input[type=text]{width:100%;min-width:0}.swatch-current{height:36px;width:46px;border:1px solid var(--line2);border-radius:2px}.value-field{display:flex;gap:7px;align-items:center}.value-field input{min-width:0}
+.range-pair{display:grid;grid-template-columns:1fr 65px;gap:4px;align-items:center}.range-pair input[type=number]{width:65px}.curve-info{font-size:12px;color:var(--muted);padding:3px 0}.ramp-outer{padding:12px;border-top:1px solid var(--line)}.ramp-main{display:flex;width:100%;height:73px;overflow-x:auto;padding:3px 0 5px;gap:3px}.color-tile{border:1px solid transparent;flex:1;min-width:60px;display:flex;flex-direction:column;align-items:stretch;padding:0;position:relative;cursor:pointer;overflow:hidden;background:#191d26}.color-tile.selected{outline:2px solid var(--accent);outline-offset:-2px;border-color:var(--accent)}.color-tile .fill{height:40px;min-height:40px;position:relative;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600}.color-tile .label{font:11px/18px Consolas,monospace;text-align:center;color:#cfd5de}.color-tile .gamut{font:10px/13px sans-serif;margin-left:auto;padding:0 3px;color:#f6d69b;background:#1c202988}
+.sub-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.adjust-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.adjust-controls label{font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:4px}.adjust-controls input{width:100%}
+.texture-settings{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:9px}.source-palette{display:flex;flex-wrap:wrap;gap:2px;padding:4px 0;min-height:20px}.source-palette span{height:21px;width:21px;border:1px solid var(--line2);border-radius:1px}.previews{margin-top:12px;display:flex;align-items:flex-start;overflow-x:auto;gap:12px;padding:3px 3px 10px;min-height:185px}.preview-card{min-width:180px;max-width:420px;flex:0 0 auto;border:1px solid var(--line);background:#171a21;padding:8px;display:flex;flex-direction:column;gap:7px;border-radius:3px}.preview-card header{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:27px;font-size:12px;font-weight:600}.preview-card button{font-size:11px;min-height:25px;padding:2px 5px}.preview-viewport{min-width:160px;min-height:150px;max-width:400px;max-height:330px;overflow:auto;display:flex;align-items:flex-start;justify-content:flex-start;background-color:#373c45;background-image:conic-gradient(#484e58 25%,#373c45 0 50%,#484e58 0 75%,#373c45 0);background-size:16px 16px}.preview-viewport canvas{image-rendering:pixelated;flex:none;display:block}.candidate-ramp{height:19px;display:flex;border:1px solid var(--line)}.candidate-ramp i{flex:1}
+.footer-note{font-size:12px;color:var(--muted);padding:1px 2px}.line{height:1px;background:var(--line);margin:3px 0}.empty-text{padding:20px 12px;font-size:13px;color:var(--muted)}
+@media(max-width:1100px){.app{grid-template-columns:205px minmax(0,1fr)}.editor-grid{grid-template-columns:minmax(300px,1fr) 270px}.main{padding:10px}.subtitle{display:none}}
+@media(max-width:830px){header.top{height:auto;flex-wrap:wrap;padding:11px}.app{grid-template-columns:1fr}.sidebar{border-right:none;border-bottom:1px solid var(--line)}#groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.group-row{margin:0}.editor-grid{grid-template-columns:1fr}.right-editor{border-left:none;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.graph{height:300px}.sub-grid{grid-template-columns:1fr}.top-tools{flex-wrap:wrap;margin-left:0}.adjust-controls{grid-template-columns:1fr 1fr}.texture-settings{grid-template-columns:1fr}.panel-head{flex-wrap:wrap}}
+@media(max-width:500px){.right-editor{grid-template-columns:1fr}.adjust-controls{grid-template-columns:1fr}.graph{height:260px}#groups{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><div class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div>TESSERA</div>
+  <span class="subtitle">PALETTE WORKBENCH <span class="tiny">/ Prototype 0.1</span></span>
+  <div class="top-tools">
+    <span id="status" class="status" role="status">オフライン</span>
+    <button id="saveProject" title="すべての素材行・読み込んだ画像・比較候補をJSONで保存">プロジェクト保存</button>
+    <button id="openProject">開く</button><input id="projectInput" type="file" accept=".json,application/json" hidden>
+    <button id="exportAll" class="primary" title="Aseprite等で読み込める全素材のGPLパレット">GPL出力</button>
+  </div>
+</header>
+<div class="app">
+  <aside class="sidebar">
+    <div class="row"><h2>素材パレット</h2><span class="spacer"></span><button id="addGroup" title="新規素材">＋</button></div>
+    <div id="groups"></div>
+    <div class="group-actions"><button id="duplicateGroup">複製</button><button id="removeGroup">削除</button><button id="exportGroup">選択行 GPL</button><button id="importPalette">GPL読込</button><input id="gplInput" type="file" accept=".gpl,text/plain" hidden></div>
+    <p class="small">各行は暗部から明部への色列。素材行ごとに曲線・色相・サンプル位置を保持します。</p>
+    <div class="line"></div>
+    <h3>操作のヒント</h3>
+    <p class="small">曲線モードで◇をドラッグして制御点を移動。グラフをダブルクリックすると制御点を追加できます。○は採用する色のサンプル点です。点をドラッグして曲線上の位置を変更できます。</p>
+    <p class="small">Hバーの点を動かすと、その採用色の色相だけを手動修正します。色域外はクロマを抑えてsRGB内に収めます。</p>
+    <p class="small">元画像は変更しません。取り込んだ色の近さをもとに、比較用の画像だけを再配色します。</p>
+  </aside>
+  <main class="main">
+    <section class="panel" aria-label="パレットエディター">
+      <div class="panel-head">
+        <div class="row wrap"><h2>パレットエディター</h2><input id="groupName" aria-label="素材名" type="text" maxlength="64" style="width:160px"></div>
+        <div class="row wrap"><span class="small">生成方式</span><div class="tab" id="modes"><button data-mode="base">基準色</button><button data-mode="anchors">3アンカー</button><button data-mode="curve">曲線</button></div></div>
+        <div class="row"><label class="small" for="blend">ブレンド</label><select id="blend"><option>OKLCH</option><option>RGB</option><option>HSV</option></select></div>
+      </div>
+      <div class="editor-grid">
+        <div class="left-editor">
+          <div class="row wrap"><h3>L-C PLANE</h3><span class="tiny">OKLCH</span><span class="spacer"></span><label class="small" for="pickTarget">操作</label><select id="pickTarget" title="基準色・影色・明部色をOKLCH平面とHバーで選択"><option value="edit">曲線編集</option><option value="base">基準色ピッカー</option><option value="shadow">影色ピッカー</option><option value="light">明部色ピッカー</option></select><span id="graphHue" class="small"></span></div>
+          <div class="graph-legend"><span><i class="legend-control"></i>制御点</span><span><i class="legend-sample"></i>採用点</span><span><i class="legend-gamut"></i>sRGB色域外</span></div>
+          <div class="graph-holder"><canvas id="lcGraph" class="graph" aria-label="L-C平面の曲線編集グラフ"></canvas></div>
+          <div class="graph-controls"><button id="addControl">制御点追加</button><button id="removeControl">制御点削除</button><button id="resetCurve">曲線リセット</button><div class="spacer"></div><button id="uniformSamples">均等配置</button><button id="arcSamples">等距離配置</button></div>
+          <div id="curveInfo" class="curve-info"></div>
+          <div class="row" style="margin-top:10px"><h3>HUE BAR</h3><span class="tiny">0–360°</span><span class="spacer"></span><button id="clearHue" title="選択点の手動色相を解除">自動に戻す</button></div>
+          <canvas id="hueBar" class="huebar" aria-label="採用色の色相バー"></canvas>
+        </div>
+        <div class="right-editor">
+          <div class="fieldset">
+            <div class="fieldset-title">生成設定</div>
+            <div class="formgrid">
+              <label for="count">採用色数</label><input id="count" type="number" min="2" max="32" step="1" value="7">
+              <label for="baseColor">基準色</label><div class="value-field"><input id="baseColor" type="color"><input id="baseHex" type="text" aria-label="基準色HEX"></div>
+              <label class="baseOnly" for="darkWidth">暗部の幅 L</label><input class="baseOnly" id="darkWidth" type="number" min="0" max="1" step="0.01">
+              <label class="baseOnly" for="lightWidth">明部の幅 L</label><input class="baseOnly" id="lightWidth" type="number" min="0" max="1" step="0.01">
+              <label class="anchorsOnly hide" for="shadowColor">影色</label><div class="value-field anchorsOnly hide"><input id="shadowColor" type="color"><input id="shadowHex" type="text" aria-label="影色HEX"></div>
+              <label class="anchorsOnly hide" for="lightColor">明部色</label><div class="value-field anchorsOnly hide"><input id="lightColor" type="color"><input id="lightHex" type="text" aria-label="明部色HEX"></div>
+              <label class="curveOnly hide">補間</label><span class="small curveOnly hide">滑らかな区分曲線</span>
+            </div>
+          </div>
+          <div class="fieldset">
+            <div class="fieldset-title">自動 Hue shift</div>
+            <div class="formgrid">
+              <label for="hueMode">基準</label><select id="hueMode"><option value="none">ブレンドに従う</option><option value="lightness">Lの変化量</option><option value="distance">L-C曲線距離</option></select>
+              <label for="shadowShift">影側 (°)</label><div class="range-pair"><input id="shadowShiftRange" type="range" min="-180" max="180"><input id="shadowShift" type="number" min="-360" max="360" step="1"></div>
+              <label for="highlightShift">明部側 (°)</label><div class="range-pair"><input id="highlightShiftRange" type="range" min="-180" max="180"><input id="highlightShift" type="number" min="-360" max="360" step="1"></div>
+            </div>
+            <div class="row wrap"><button id="saveL">L連動を候補化</button><button id="saveArc">距離連動を候補化</button></div>
+            <p class="tiny">基準色の色相を中心に、指定角度へ自動変化。手動点は個別に優先します。</p>
+          </div>
+          <div class="fieldset">
+            <div class="fieldset-title"><span>選択中の採用色</span><span id="selectedIndex" class="accent"></span></div>
+            <div class="value-field"><div id="selectedFill" class="swatch-current"></div><input id="selectedHex" type="text" aria-label="選択中の色HEX" readonly><button id="copyHex">コピー</button></div>
+            <div class="formgrid">
+              <label for="sampleT">位置 t (%)</label><input id="sampleT" type="number" min="0" max="100" step="0.1">
+              <label for="sampleL">L</label><input id="sampleL" type="number" readonly step="0.001">
+              <label for="sampleC">C</label><input id="sampleC" type="number" readonly step="0.001">
+              <label for="sampleH">H (°)</label><input id="sampleH" type="number" min="0" max="360" step="0.1">
+            </div>
+            <div id="selectedInfo" class="tiny"></div>
+          </div>
+        </div>
+      </div>
+      <div class="ramp-outer">
+        <div class="row"><h2>採用パレット</h2><span id="rampLabel" class="tiny"></span><span class="spacer"></span><button id="copyRamp">HEX一覧</button><button id="saveCandidate" class="primary">比較候補に追加</button></div>
+        <div id="ramp" class="ramp-main" aria-label="生成されたカラー一覧"></div>
+      </div>
+    </section>
+    <div class="sub-grid">
+      <section class="panel"><div class="panel-head"><h2>行単位の色調整</h2><span class="tiny">OKLCH</span></div><div class="panel-body">
+        <div class="adjust-controls">
+          <label>色相 ΔH (°)<input type="number" id="adjustH" min="-360" max="360" step="1" value="0"></label>
+          <label>クロマ倍率 (%)<input type="number" id="adjustC" min="0" max="300" step="5" value="100"></label>
+          <label>明度 ΔL (%)<input type="number" id="adjustL" min="-100" max="100" step="1" value="0"></label>
+        </div>
+        <div class="row wrap" style="margin-top:9px"><button id="applyAdjust" class="primary">行に適用</button><button id="adjustCandidate">候補だけ追加</button><button id="resetAdjust">リセット</button></div>
+        <p class="tiny" style="margin-top:8px">現在の採用色を変換します。行に適用すると変換後の色を制御する曲線に置き換わります。</p>
+      </div></section>
+      <section class="panel"><div class="panel-head"><h2>画像からパレット抽出</h2><span class="tiny">画像は端末内で処理</span></div><div class="panel-body">
+        <div class="row wrap"><button id="openImage" class="primary">画像を開く</button><input id="imageInput" type="file" accept="image/*" hidden><button id="demoImage">デモテクスチャ</button><span id="imageInfo" class="small"></span></div>
+        <div class="row wrap" style="margin-top:9px"><label class="small" for="extractCount">抽出色数</label><input id="extractCount" type="number" min="2" max="32" value="7" step="1" style="width:65px"><button id="extractPalette">抽出</button><button id="extractToGroup">素材行に追加</button></div>
+        <div id="sourcePalette" class="source-palette" aria-label="元画像から抽出した色"></div>
+        <p id="sourceHint" class="tiny">透明ピクセルは対象外。色数を超える場合はOKLabで近い色をまとめます。</p>
+      </div></section>
+    </div>
+    <section class="panel"><div class="panel-head"><h2>テクスチャ比較</h2><div class="row wrap"><label class="small" for="zoom">倍率</label><select id="zoom"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8" selected>8×</option><option value="12">12×</option><option value="16">16×</option></select><button id="clearCandidates">候補をすべて削除</button></div></div><div class="panel-body">
+      <div class="row wrap"><p class="small">原画像・現在の素材行・保存した候補を、同じ位置・解像度・倍率で比較。原色に最も近い抽出色の順位を用いて置換します。</p><span class="spacer"></span><button id="exportLive">現在画像 PNG</button></div>
+      <div id="previews" class="previews"></div>
+    </div></section>
+    <p class="footer-note">Tessera 0.1 — 単独のローカル試作。スプライトシート連携・複数画像の自由配置・Aseprite拡張は次段階。</p>
+  </main>
+</div>
+<script>
+"use strict";
+/* Color engine. All internal OKLCH channel values use real OKLab units. */
+const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+const mod=(x,n)=>((x%n)+n)%n;
+const wrapH=h=>mod(h,360);
+const deltaH=(h0,h1)=>mod(h1-h0+180,360)-180;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const HEX=/^#[0-9a-f]{6}$/i;
+const hexRgb=h=>[parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255];
+const rgbHex=rgb=>"#"+rgb.map(v=>Math.round(clamp(v)*255).toString(16).padStart(2,"0")).join("").toUpperCase();
+const srgbToLin=x=>x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4;
+const linToSrgb=x=>x<=0.0031308?12.92*x:1.055*x**(1/2.4)-0.055;
+function rgbToLab(rgb){
+  const [r,g,b]=rgb.map(srgbToLin);
+  const l=Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b);
+  const m=Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b);
+  const s=Math.cbrt(.0883024619*r+.2817188376*g+.6299787005*b);
+  return [.2104542553*l+.793617785*m-.0040720468*s,1.9779984951*l-2.428592205*m+.4505937099*s,.0259040371*l+.7827717662*m-.808675766*s];
+}
+function labToRgb([L,a,b]){
+  const l=(L+.3963377774*a+.2158037573*b)**3;
+  const m=(L-.1055613458*a-.0638541728*b)**3;
+  const s=(L-.0894841775*a-1.291485548*b)**3;
+  return [4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,-.0041960863*l-.7034186147*m+1.707614701*s].map(linToSrgb);
+}
+function labToLch([l,a,b]){const c=Math.hypot(a,b);return {l,c,h:c<1e-7?0:wrapH(Math.atan2(b,a)*180/Math.PI)}}
+function lchToLab({l,c,h}){const a=h*Math.PI/180;return [l,c*Math.cos(a),c*Math.sin(a)]}
+const hexLch=h=>labToLch(rgbToLab(hexRgb(h)));
+const inGamut=rgb=>rgb.every(x=>x>=-0.000001&&x<=1.000001);
+function mapGamut(p){
+  let l=clamp(p.l), c=clamp(p.c,0,.5),h=wrapH(p.h);
+  const raw={l,c,h};let rgb=labToRgb(lchToLab(raw));
+  if(inGamut(rgb))return {l,c,h,rgb:rgb.map(v=>clamp(v)),hex:rgbHex(rgb),mapped:false};
+  let lo=0,hi=c;
+  for(let i=0;i<22;i++){let mid=(lo+hi)/2;if(inGamut(labToRgb(lchToLab({l,c:mid,h}))))lo=mid;else hi=mid}
+  rgb=labToRgb(lchToLab({l,c:lo,h}));
+  return {l,c:lo,h,rgb:rgb.map(v=>clamp(v)),hex:rgbHex(rgb),mapped:true};
+}
+function rgbToHsv([r,g,b]){
+  let v=Math.max(r,g,b),m=Math.min(r,g,b),d=v-m,h=0;
+  if(d>1e-10){if(v===r)h=(g-b)/d;else if(v===g)h=(b-r)/d+2;else h=(r-g)/d+4;h=wrapH(h*60)}
+  return [h,v?d/v:0,v];
+}
+function hsvToRgb([h,s,v]){
+  h=wrapH(h);s=clamp(s);v=clamp(v);
+  let c=v*s,x=c*(1-Math.abs(h/60%2-1)),m=v-c;
+  const k=Math.floor(h/60),arr=[[c,x,0],[x,c,0],[0,c,x],[0,x,c],[x,0,c],[c,0,x]][k];return arr.map(x=>x+m)
+}
+function channelCoords(p,space){
+  if(space==="OKLCH")return [p.l,p.c,p.h];
+  const mapped=mapGamut(p);
+  return space==="RGB"?mapped.rgb:rgbToHsv(mapped.rgb)
+}
+function fromChannels(v,space){
+  if(space==="OKLCH")return {l:clamp(v[0]),c:clamp(v[1],0,.5),h:wrapH(v[2])};
+  return labToLch(rgbToLab(space==="RGB"?v.map(x=>clamp(x)):hsvToRgb(v)));
+}
+// Catmull-Rom interpolation, limited to the segment bounds so channels do not overshoot.
+function smoothChannel(a,b,c,d,t){
+  const f=.5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-d)*t*t+(-a+3*b-3*c+d)*t*t*t);
+  return clamp(f,Math.min(b,c),Math.max(b,c));
+}
+function curveSampler(nodes,space,smooth){
+  let coords=nodes.map(p=>channelCoords(p,space));
+  const hueIdx=space==="OKLCH"?2:space==="HSV"?0:-1;
+  if(hueIdx>=0){
+    const achromatic=p=>space==="HSV"?p[1]<1e-6:p[1]<1e-6;
+    for(let i=0;i<coords.length;i++){
+      if(achromatic(coords[i])){let neighbor=coords.find(c=>!achromatic(c));if(neighbor)coords[i][hueIdx]=neighbor[hueIdx]}
+      if(i>0)coords[i][hueIdx]=coords[i-1][hueIdx]+deltaH(coords[i-1][hueIdx],coords[i][hueIdx]);
+    }
+  }
+  return t=>{
+    let u=clamp(t)*(coords.length-1),i=Math.min(coords.length-2,Math.floor(u)),f=u-i;
+    const a=coords[Math.max(0,i-1)],b=coords[i],c=coords[i+1],d=coords[Math.min(coords.length-1,i+2)];
+    return fromChannels(b.map((v,k)=>smooth?smoothChannel(a[k],v,c[k],d[k],f):lerp(v,c[k],f)),space);
+  };
+}
+const uid=()=>globalThis.crypto?.randomUUID?.()||"g"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const uniform=n=>Array.from({length:n},(_,i)=>({t:i/(n-1),h:null}));
+function makeRamp(name="# new material",base="#76646F"){
+  const p=hexLch(base);
+  return {id:uid(),name,mode:"base",blend:"OKLCH",base,shadow:"#27212E",light:"#BBA9AA",darkWidth:.20,lightWidth:.24,nodes:[{l:clamp(p.l-.20),c:p.c*.7,h:p.h},{...p},{l:clamp(p.l+.24),c:p.c*.75,h:p.h}],samples:uniform(7),hueMode:"lightness",shadowShift:-12,highlightShift:10};
+}
+function pathNodes(g){
+  if(g.mode==="curve")return g.nodes;
+  const p=hexLch(g.base);
+  return g.mode==="anchors"?[hexLch(g.shadow),p,hexLch(g.light)]:[
+    {l:clamp(p.l-g.darkWidth),c:p.c*.72,h:p.h},p,{l:clamp(p.l+g.lightWidth),c:p.c*.82,h:p.h}
+  ];
+}
+function measurePath(sample,n=256){
+  let list=[],dist=0,prev=null;
+  for(let i=0;i<=n;i++){const t=i/n,p=sample(t);if(prev)dist+=Math.hypot(p.l-prev.l,p.c-prev.c);list.push({t,p,d:dist});prev=p}
+  const at=t=>{const u=clamp(t)*n,i=Math.min(n-1,Math.floor(u));return lerp(list[i].d,list[i+1].d,u-i)};
+  const toT=d=>{d=clamp(d,0,dist);if(dist<1e-9)return 0;let lo=0,hi=n;while(hi-lo>1){const m=(lo+hi)>>1;if(list[m].d<d)lo=m;else hi=m}const dd=list[hi].d-list[lo].d;return dd?lerp(list[lo].t,list[hi].t,(d-list[lo].d)/dd):list[lo].t};
+  return {list,dist,at,toT};
+}
+function computeRamp(g,hueOverride=null){
+  let nodes=pathNodes(g), sample=curveSampler(nodes,g.blend,g.mode==="curve"),measure=measurePath(sample);
+  const baseHue=hexLch(g.base).h,base=sample(.5),start=sample(0),end=sample(1),anchorD=measure.at(.5);
+  const hueMode=hueOverride??g.hueMode;
+  function get(t,i,manual){
+    const raw=sample(t);let h=raw.h;
+    if(hueMode!=="none"){
+      let ratio;
+      if(hueMode==="distance"){
+        ratio=t<=.5?(anchorD-measure.at(t))/Math.max(anchorD,1e-10):(measure.at(t)-anchorD)/Math.max(measure.dist-anchorD,1e-10);
+      }else{
+        const den=t<=.5?base.l-start.l:end.l-base.l;
+        ratio=Math.abs(den)>1e-9?(t<=.5?(base.l-raw.l)/den:(raw.l-base.l)/den):(t<=.5?1-2*t:2*t-1);
+      }
+      h=baseHue+clamp(ratio)*(t<=.5?g.shadowShift:g.highlightShift);
+    }
+    if(manual!==null&&manual!==undefined)h=manual;
+    const mapped=mapGamut({...raw,h:wrapH(h)});
+    return {...mapped,t,i,raw:{...raw,h:wrapH(h)},manual:manual!==null&&manual!==undefined}
+  }
+  return {nodes,sample,measure,colors:g.samples.map((s,i)=>get(s.t,i,s.h)),get};
+}
+function groupFromColors(name,colors){
+  const c=colors.length===1?[colors[0],colors[0]]:colors.slice();
+  const sorted=c.map(h=>({h,p:hexLch(h)})).sort((a,b)=>a.p.l-b.p.l);
+  let g=makeRamp(name,sorted[Math.floor(sorted.length/2)].h);
+  g.mode="curve";g.hueMode="none";g.nodes=sorted.map(a=>a.p);g.samples=uniform(sorted.length);
+  return g;
+}
+function transformed(g,vals){
+  return computeRamp(g).colors.map(c=>mapGamut({l:c.l+vals.l/100,c:c.c*vals.c/100,h:c.h+vals.h}).hex)
+}
+function applyTransformed(g,colors){
+  let next=groupFromColors(g.name,colors);next.id=g.id;Object.assign(g,next);
+}
+const DEFAULT_GROUPS=[
+  makeRamp("緋檀","#3A292D"),
+  makeRamp("宵紫石","#50485F"),
+  makeRamp("錬晶石","#515847"),
+  makeRamp("玄武岩系石材","#454C55"),
+];
+let groups=DEFAULT_GROUPS,activeId=groups[0].id,selectedSample=3,selectedControl=-1;
+let candidates=[],source=null,sourcePalette=[],sourceMap=null,sourceVersion=0,assetsVersion=0,lastComputed=null;
+const $=x=>document.getElementById(x);
+const active=()=>groups.find(x=>x.id===activeId)||groups[0];
+const setStatus=s=>{$("status").textContent=s};
+const getNum=(id,def=0)=>{const n=Number($(id).value);return Number.isFinite(n)?n:def};
+function loadLocal(){
+  try{let o=JSON.parse(localStorage.getItem("tessera.v1")||"null");if(o){groups=validateGroups(o.groups);activeId=groups.some(g=>g.id===o.activeId)?o.activeId:groups[0].id}}catch(e){console.debug(e)}
+}
+function persist(){try{localStorage.setItem("tessera.v1",JSON.stringify({groups,activeId}))}catch(e){}}
+function validateGroups(raw){
+  if(!Array.isArray(raw)||!raw.length||raw.length>128)throw Error("素材行が正しくありません");
+  const ids=new Set();
+  return raw.map(o=>{
+    let g=makeRamp(String(o.name||"Material").slice(0,64),HEX.test(o.base)?o.base:"#76646F");
+    if(typeof o.id==="string"&&!ids.has(o.id)){g.id=o.id;ids.add(o.id)}
+    if(["base","anchors","curve"].includes(o.mode))g.mode=o.mode;
+    if(["OKLCH","RGB","HSV"].includes(o.blend))g.blend=o.blend;
+    if(HEX.test(o.shadow))g.shadow=o.shadow;if(HEX.test(o.light))g.light=o.light;
+    const num=(v,d,a,b)=>typeof v==="number"&&Number.isFinite(v)?clamp(v,a,b):d;
+    g.darkWidth=num(o.darkWidth,.2,0,1);g.lightWidth=num(o.lightWidth,.24,0,1);
+    if(["none","lightness","distance"].includes(o.hueMode))g.hueMode=o.hueMode;
+    g.shadowShift=num(o.shadowShift,-12,-360,360);g.highlightShift=num(o.highlightShift,10,-360,360);
+    if(Array.isArray(o.nodes)&&o.nodes.length>=2&&o.nodes.length<=64)g.nodes=o.nodes.map(p=>({l:num(p.l,.5,0,1),c:num(p.c,.03,0,.4),h:num(p.h,0,0,360)}));
+    if(Array.isArray(o.samples)&&o.samples.length>=2&&o.samples.length<=32)g.samples=o.samples.map(s=>({t:num(s.t,0,0,1),h:typeof s.h==="number"&&Number.isFinite(s.h)?wrapH(s.h):null})).sort((a,b)=>a.t-b.t);
+    return g;
+  });
+}
+let raf=0,fullRender=true,previewDirty=true,previewTimer=0;
+function invalidate(full=true,previews=true){fullRender=fullRender||full;previewDirty=previewDirty||previews;if(!raf)raf=requestAnimationFrame(render)}
+function render(){
+  raf=0;const g=active();if(!g)return;selectedSample=clamp(selectedSample,0,g.samples.length-1);if(selectedControl>=pathNodes(g).length)selectedControl=-1;
+  lastComputed=computeRamp(g);
+  if(fullRender){renderGroups();renderForm(g);fullRender=false;}
+  renderGraph(g,lastComputed);renderHue(g,lastComputed);renderRamp(g,lastComputed);renderSelected(g,lastComputed);
+  if(previewDirty){previewDirty=false;clearTimeout(previewTimer);previewTimer=setTimeout(renderPreviews,75);}
+  persist();
+}
+function renderGroups(){
+  let root=$("groups");root.replaceChildren();
+  for(let g of groups){
+    let e=document.createElement("div");e.className="group-row"+(g.id===activeId?" active":"");e.tabIndex=0;e.setAttribute("role","button");e.setAttribute("aria-pressed",g.id===activeId);
+    let name=document.createElement("div");name.className="group-name";name.textContent=g.name||"Untitled";
+    let n=document.createElement("div");n.className="group-count";n.textContent=g.samples.length+" 色";
+    let strip=document.createElement("div");strip.className="ramp-mini";for(let c of computeRamp(g).colors){let sw=document.createElement("i");sw.style.background=c.hex;strip.append(sw)}
+    e.append(name,n,strip);e.onclick=()=>chooseGroup(g.id);e.onkeydown=ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();chooseGroup(g.id)}};root.append(e);
+  }
+  $("removeGroup").disabled=groups.length<=1;
+}
+function chooseGroup(id){activeId=id;pickTarget="edit";$("pickTarget").value="edit";selectedSample=Math.floor(active().samples.length/2);selectedControl=-1;invalidate()}
+function setVal(id,value){if(document.activeElement!==$(id))$(id).value=value}
+function renderForm(g){
+  setVal("groupName",g.name);setVal("count",g.samples.length);setVal("blend",g.blend);setVal("baseColor",g.base);setVal("baseHex",g.base);
+  setVal("darkWidth",g.darkWidth);setVal("lightWidth",g.lightWidth);setVal("shadowColor",g.shadow);setVal("shadowHex",g.shadow);
+  setVal("lightColor",g.light);setVal("lightHex",g.light);
+  setVal("hueMode",g.hueMode);setVal("shadowShift",g.shadowShift);setVal("highlightShift",g.highlightShift);
+  setVal("shadowShiftRange",clamp(g.shadowShift,-180,180));setVal("highlightShiftRange",clamp(g.highlightShift,-180,180));
+  for(const mode of ["base","anchors","curve"]){document.querySelectorAll("."+mode+"Only").forEach(el=>el.classList.toggle("hide",g.mode!==mode))}
+  for(const btn of $("modes").querySelectorAll("button"))btn.classList.toggle("active",g.mode===btn.dataset.mode)
+  $("shadowShift").disabled=$("highlightShift").disabled=$("shadowShiftRange").disabled=$("highlightShiftRange").disabled=g.hueMode==="none";
+}
+function renderSelected(g,r){
+  const c=r.colors[selectedSample];$("selectedIndex").textContent=(selectedSample+1)+" / "+r.colors.length;
+  $("selectedFill").style.background=c.hex;setVal("selectedHex",c.hex);setVal("sampleT",(c.t*100).toFixed(1));setVal("sampleL",c.l.toFixed(4));setVal("sampleC",c.c.toFixed(4));setVal("sampleH",c.h.toFixed(1));
+  $("selectedInfo").textContent=(c.manual?"手動色相":"自動色相")+(c.mapped?" · 色域外のクロマを圧縮":" · sRGB内");
+  $("clearHue").disabled=!c.manual;
+}
+function renderRamp(g,r){
+  const t=$("ramp");t.replaceChildren();
+  for(const c of r.colors){
+    const b=document.createElement("button");b.className="color-tile"+(c.i===selectedSample?" selected":"");b.type="button";b.title=c.hex+(c.mapped?"（色域マッピングあり）":"");
+    const fill=document.createElement("span");fill.className="fill";fill.style.background=c.hex;
+    fill.style.color=c.l>.6?"#17202a":"#e8edf3";fill.textContent=String(c.i+1);
+    if(c.mapped){const warn=document.createElement("span");warn.className="gamut";warn.textContent="G";fill.append(warn)}
+    const label=document.createElement("span");label.className="label";label.textContent=c.hex;b.append(fill,label);
+    b.onclick=()=>{selectedSample=c.i;selectedControl=-1;invalidate(false,false)};t.append(b)
+  }
+  const bad=r.colors.filter(x=>x.mapped).length;
+  $("rampLabel").textContent=r.colors.length+" 色"+(bad?" · 色域調整 "+bad+" 色":"");
+}
+function canvasContext(el){
+  const rect=el.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1),w=Math.round(rect.width),h=Math.round(rect.height);
+  if(el.width!==Math.round(w*dpr)||el.height!==Math.round(h*dpr)){el.width=Math.round(w*dpr);el.height=Math.round(h*dpr)}
+  const ctx=el.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);return {ctx,w,h}
+}
+function geom(w,h){
+  let x=45,y=12,ww=Math.max(30,w-x-16),hh=Math.max(30,h-y-32);
+  return {x,y,ww,hh,point:p=>({x:x+clamp(p.c,0,.4)/.4*ww,y:y+(1-clamp(p.l))*hh}),from:(x0,y0)=>({l:clamp(1-(y0-y)/hh),c:clamp((x0-x)/ww*0.4,0,.4)})}
+}
+let graphCache=null;
+let pickTarget="edit";
+function picking(){return pickTarget!=="edit"}
+function pickColor(){return hexLch(active()[pickTarget]||active().base)}
+function chooseLC(p){
+  const g=active(),old=pickColor(),raw={...p,h:old.h};
+  if(!inGamut(labToRgb(lchToLab(raw)))){setStatus("色域外のため選択できません");return}
+  g[pickTarget]=mapGamut(raw).hex;setStatus("OKLCHで色を選択");invalidate();
+}
+function choosePickerHue(value){
+  const g=active(),old=pickColor(),raw={...old,h:value},m=mapGamut(raw);g[pickTarget]=m.hex;setStatus(m.mapped?"色域に合わせてクロマを圧縮しました":"色相を変更");invalidate();
+}
+function gamutBackground(hue){
+  hue=Math.round(wrapH(hue));if(graphCache&&graphCache.hue===hue)return graphCache.canvas;
+  const cvs=document.createElement("canvas");cvs.width=220;cvs.height=180;let ctx=cvs.getContext("2d"),data=ctx.createImageData(cvs.width,cvs.height);
+  for(let y=0;y<cvs.height;y++)for(let x=0;x<cvs.width;x++){
+    const p={l:1-y/(cvs.height-1),c:x/(cvs.width-1)*.4,h:hue},rgb=labToRgb(lchToLab(p)),i=4*(y*cvs.width+x),ok=inGamut(rgb);
+    let out=ok?rgb.map(v=>Math.round(clamp(v)*255)):((Math.floor(x/5)+Math.floor(y/5))%2?[43,47,56]:[37,41,50]);
+    data.data.set([...out,255],i);
+  }
+  ctx.putImageData(data,0,0);graphCache={hue,canvas:cvs};return cvs;
+}
+function renderGraph(g,r){
+  const el=$("lcGraph"),{ctx,w,h}=canvasContext(el),gg=geom(w,h),p=gg.point;
+  const hue=picking()?pickColor().h:r.colors[selectedSample]?.h??hexLch(g.base).h;
+  ctx.clearRect(0,0,w,h);ctx.imageSmoothingEnabled=true;ctx.drawImage(gamutBackground(hue),gg.x,gg.y,gg.ww,gg.hh);
+  ctx.save();ctx.strokeStyle="rgba(214,223,236,.21)";ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){let xx=gg.x+gg.ww*i/4;ctx.beginPath();ctx.moveTo(xx,gg.y);ctx.lineTo(xx,gg.y+gg.hh);ctx.stroke()}
+  for(let i=0;i<=5;i++){let yy=gg.y+gg.hh*i/5;ctx.beginPath();ctx.moveTo(gg.x,yy);ctx.lineTo(gg.x+gg.ww,yy);ctx.stroke()}
+  ctx.strokeStyle="#657080";ctx.strokeRect(gg.x,gg.y,gg.ww,gg.hh);ctx.restore();
+  ctx.font="11px Segoe UI,sans-serif";ctx.fillStyle="#aeb8c6";ctx.textAlign="right";for(let i=0;i<=5;i++){let yy=gg.y+gg.hh*i/5;ctx.fillText((1-i/5).toFixed(1),gg.x-7,yy+4)}
+  ctx.textAlign="center";for(let i=0;i<=4;i++){let xx=gg.x+gg.ww*i/4;ctx.fillText((i*.1).toFixed(1),xx,gg.y+gg.hh+17)}
+  ctx.fillText("C",gg.x+gg.ww-1,h-2);ctx.textAlign="left";ctx.fillText("L",8,15);
+  ctx.save();ctx.lineJoin="round";ctx.lineCap="round";ctx.beginPath();
+  for(let [i,v] of r.measure.list.entries()){let q=p(v.p);if(i)ctx.lineTo(q.x,q.y);else ctx.moveTo(q.x,q.y)}
+  ctx.strokeStyle="#0e131a";ctx.lineWidth=4;ctx.stroke();ctx.strokeStyle="#e6f6ee";ctx.lineWidth=1.8;ctx.stroke();
+  // Control nodes: rotated square; sample points: circular markers. Both have distinct hit radii.
+  r.nodes.forEach((n,i)=>{
+    const q=p(n);ctx.save();ctx.translate(q.x,q.y);ctx.rotate(Math.PI/4);ctx.fillStyle=i===selectedControl?"#8cd6bd":"#222b35";ctx.strokeStyle=i===selectedControl?"#10181c":"#a9efda";ctx.lineWidth=1.8;ctx.fillRect(-4.8,-4.8,9.6,9.6);ctx.strokeRect(-4.8,-4.8,9.6,9.6);ctx.restore()
+  });
+  r.colors.forEach((c,i)=>{
+    const q=p(c.raw),actual=p(c);if(c.mapped){ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(actual.x,actual.y);ctx.strokeStyle="#ffc16f";ctx.lineWidth=1.5;ctx.stroke()}
+    ctx.beginPath();ctx.arc(q.x,q.y,i===selectedSample?8:5.5,0,Math.PI*2);ctx.fillStyle=c.hex;ctx.fill();ctx.lineWidth=i===selectedSample?3:1.7;ctx.strokeStyle=i===selectedSample?"#8cd6bd":"#f2f4f7";ctx.stroke();
+    if(i===selectedSample){ctx.fillStyle="#111820";ctx.font="bold 10px Segoe UI,sans-serif";ctx.textAlign="center";ctx.fillText(String(i+1),q.x+15,q.y-9);ctx.fillStyle="#f5f5f5";ctx.fillText(String(i+1),q.x+14,q.y-10)}
+  });
+  if(picking()){
+    const q=p(pickColor());ctx.beginPath();ctx.arc(q.x,q.y,11,0,Math.PI*2);ctx.strokeStyle="#ffcc8b";ctx.lineWidth=3;ctx.stroke();ctx.fillStyle="#ffcc8b";ctx.font="bold 11px Segoe UI,sans-serif";ctx.textAlign="left";ctx.fillText("PICK",q.x+14,q.y+4)
+  }
+  ctx.restore();$("graphHue").textContent="背景 H "+hue.toFixed(1)+"°";
+  $("addControl").disabled=picking();$("removeControl").disabled=picking()||g.mode!=="curve"||g.nodes.length<=2||selectedControl<0;
+  $("resetCurve").disabled=picking()||g.mode!=="curve";
+  $("curveInfo").textContent=picking()?"L-C平面をクリックまたはドラッグして選択 · Hバーで色相調整 · 色域外は選択しません":g.mode==="curve"?"◇ 制御点を移動 · ダブルクリックで追加 · Shift/Alt+ドラッグで重なった制御点を優先":"○ 採用点は曲線に沿って移動 · 制御点を編集するには「曲線」へ";
+}
+function hueGeometry(w){const x=23,ww=Math.max(40,w-46);return {x,ww,to:h=>x+wrapH(h)/360*ww,from:x0=>clamp((x0-x)/ww,0,.999999)*360}}
+function hueMarkers(r,w){let hg=hueGeometry(w),rows=[],positions=[];let order=r.colors.map((c,i)=>({c,i,x:hg.to(c.h)})).sort((a,b)=>a.x-b.x);for(let p of order){let lane=rows.findIndex(a=>!a.length||p.x-a[a.length-1]>17);if(lane===-1){lane=rows.length;rows.push([])}rows[lane].push(p.x);positions[p.i]={x:p.x,y:35+lane*13,c:p.c}}return positions}
+function renderHue(g,r){
+  const hb=$("hueBar");const markers=picking()?[]:hueMarkers(r,hb.getBoundingClientRect().width);const height=Math.max(77,...markers.map(p=>p.y+13));if(hb.style.height!==height+"px")hb.style.height=height+"px";const {ctx,w,h}=canvasContext(hb);ctx.clearRect(0,0,w,h);const hg=hueGeometry(w);
+  for(let i=0;i<Math.ceil(hg.ww);i++){const h0=i/hg.ww*360;ctx.fillStyle=mapGamut({l:.65,c:.18,h:h0}).hex;ctx.fillRect(hg.x+i,5,1.3,19)}
+  ctx.strokeStyle="#747d8b";ctx.strokeRect(hg.x,5,hg.ww,19);
+  if(picking()){
+    const c=pickColor(),x=hg.to(c.h);
+    ctx.strokeStyle="#ffcc8b";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,23);ctx.lineTo(x,40);ctx.stroke();
+    ctx.fillStyle=active()[pickTarget];ctx.beginPath();ctx.arc(x,40,8,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.fillStyle="#ffcc8b";ctx.font="12px Segoe UI,sans-serif";ctx.textAlign="center";ctx.fillText(c.h.toFixed(1)+"°",x,60);
+  }
+  const ps=picking()?[]:hueMarkers(r,w);
+  ps.forEach(({x,y,c},i)=>{
+    ctx.strokeStyle=i===selectedSample?"#8cd6bd":"#a6afbd";ctx.lineWidth=i===selectedSample?2.2:1;ctx.beginPath();ctx.moveTo(x,23);ctx.lineTo(x,y);ctx.stroke();
+    ctx.fillStyle=c.hex;ctx.beginPath();ctx.arc(x,y,i===selectedSample?6.5:5,0,Math.PI*2);ctx.fill();ctx.stroke();
+    if(c.manual){ctx.fillStyle="#f4c47d";ctx.fillRect(x-1,y-1,2,2)}
+  });
+  ctx.fillStyle="#8d99a9";ctx.font="10px Segoe UI,sans-serif";ctx.textAlign="left";ctx.fillText("0°",0,18);ctx.textAlign="right";ctx.fillText("360°",w,18);
+}
+function pointerPoint(ev,el){const r=el.getBoundingClientRect();return {x:ev.clientX-r.left,y:ev.clientY-r.top}}
+const distance=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
+function nearestAlong(pos,r,gg){
+  let best={d:Infinity,t:0};const l=r.measure.list;
+  for(let i=0;i<l.length-1;i++){
+    const a=gg.point(l[i].p),b=gg.point(l[i+1].p),dx=b.x-a.x,dy=b.y-a.y,length=dx*dx+dy*dy;
+    const f=length?clamp(((pos.x-a.x)*dx+(pos.y-a.y)*dy)/length):0;
+    const d=distance(pos,{x:a.x+f*dx,y:a.y+f*dy});if(d<best.d)best={d,t:lerp(l[i].t,l[i+1].t,f)};
+  }
+  return best.t
+}
+function moveSample(idx,t){
+  const g=active(),s=g.samples;
+  const lo=idx>0?s[idx-1].t:0,hi=idx<s.length-1?s[idx+1].t:1;
+  s[idx].t=clamp(t,lo,hi);selectedSample=idx;invalidate(true)
+}
+function ensureCurve(g){if(g.mode!=="curve"){g.nodes=pathNodes(g).map(p=>({...p}));g.mode="curve"}}
+function moveControl(idx,p){
+  const g=active();ensureCurve(g);
+  const n=g.nodes[idx];const lo=idx>0?g.nodes[idx-1].l:0,hi=idx<g.nodes.length-1?g.nodes[idx+1].l:1;n.l=clamp(p.l,Math.min(lo,hi),Math.max(lo,hi));n.c=clamp(p.c,0,.4);
+  selectedControl=idx;invalidate()
+}
+function insertControl(t,p){
+  const g=active();ensureCurve(g);if(g.nodes.length>=64){setStatus("制御点は最大64点");return}
+  const i=clamp(Math.floor(t*(g.nodes.length-1))+1,1,g.nodes.length-1);
+  const a=g.nodes[i-1].l,b=g.nodes[i].l;g.nodes.splice(i,0,{l:clamp(p.l,Math.min(a,b),Math.max(a,b)),c:clamp(p.c,0,.4),h:p.h??hexLch(g.base).h});selectedControl=i;invalidate()
+}
+let graphDrag=null,hueDrag=null;
+const graph=$("lcGraph"),hue=$("hueBar");
+graph.addEventListener("pointerdown",ev=>{
+  if(ev.button!==0||!lastComputed)return;let pos=pointerPoint(ev,graph),gg=geom(graph.getBoundingClientRect().width,graph.getBoundingClientRect().height),r=lastComputed;
+  if(picking()){if(pos.x<gg.x||pos.x>gg.x+gg.ww||pos.y<gg.y||pos.y>gg.y+gg.hh)return;graphDrag={kind:"pick"};graph.setPointerCapture(ev.pointerId);chooseLC(gg.from(pos.x,pos.y));ev.preventDefault();return}
+  let samples=r.colors.map((c,i)=>({i,d:distance(pos,gg.point(c.raw))})).sort((a,b)=>a.d-b.d);
+  let controls=r.nodes.map((p,i)=>({i,d:distance(pos,gg.point(p))})).sort((a,b)=>a.d-b.d);
+  if(controls[0]?.d<12&&(ev.shiftKey||ev.altKey||samples[0]?.d>=12)&&active().mode==="curve"){graphDrag={kind:"control",i:controls[0].i};selectedControl=controls[0].i}
+  else if(samples[0]?.d<13){graphDrag={kind:"sample",i:samples[0].i};selectedSample=samples[0].i;selectedControl=-1}
+  else if(controls[0]?.d<12&&active().mode==="curve"){graphDrag={kind:"control",i:controls[0].i};selectedControl=controls[0].i}
+  if(graphDrag){graph.setPointerCapture(ev.pointerId);invalidate(false,false);ev.preventDefault()}
+});
+graph.addEventListener("pointermove",ev=>{
+  if(!graphDrag)return;let p=pointerPoint(ev,graph),gg=geom(graph.getBoundingClientRect().width,graph.getBoundingClientRect().height);
+  if(graphDrag.kind==="pick")chooseLC(gg.from(p.x,p.y));else if(graphDrag.kind==="control")moveControl(graphDrag.i,gg.from(p.x,p.y));else moveSample(graphDrag.i,nearestAlong(p,lastComputed,gg))
+});
+function endGraph(){graphDrag=null;invalidate()}
+graph.addEventListener("pointerup",endGraph);graph.addEventListener("pointercancel",endGraph);graph.addEventListener("dblclick",ev=>{
+  if(!lastComputed||active().mode!=="curve"||picking())return;const pos=pointerPoint(ev,graph),gg=geom(graph.getBoundingClientRect().width,graph.getBoundingClientRect().height),t=nearestAlong(pos,lastComputed,gg);
+  insertControl(t,{...gg.from(pos.x,pos.y),h:lastComputed.sample(t).h})
+});
+hue.addEventListener("pointerdown",ev=>{
+  if(ev.button!==0||!lastComputed)return;let pos=pointerPoint(ev,hue);
+  if(picking()){hueDrag="picker";hue.setPointerCapture(ev.pointerId);choosePickerHue(hueGeometry(hue.getBoundingClientRect().width).from(pos.x));ev.preventDefault();return}
+  const ps=hueMarkers(lastComputed,hue.getBoundingClientRect().width),best=ps.map((p,i)=>({i,d:distance(p,pos)})).sort((a,b)=>a.d-b.d)[0];
+  const hit=best&&best.d<12;if(hit)selectedSample=best.i;hueDrag=selectedSample;hue.setPointerCapture(ev.pointerId);
+  if(!hit){active().samples[hueDrag].h=hueGeometry(hue.getBoundingClientRect().width).from(pos.x);invalidate()}else invalidate(false,false);ev.preventDefault()
+});
+hue.addEventListener("pointermove",ev=>{if(hueDrag!==null){const h=hueGeometry(hue.getBoundingClientRect().width).from(pointerPoint(ev,hue).x);if(hueDrag==="picker")choosePickerHue(h);else{active().samples[hueDrag].h=h;invalidate()}}});
+hue.addEventListener("pointerup",()=>{hueDrag=null});hue.addEventListener("pointercancel",()=>{hueDrag=null});
+/* Local texture import and OKLab palette extraction */
+function imageColors(data){
+  const freq=new Map();for(let i=0;i<data.data.length;i+=4){if(!data.data[i+3])continue;const v=(data.data[i]<<16)|(data.data[i+1]<<8)|data.data[i+2];freq.set(v,(freq.get(v)||0)+1)}
+  // Use exact colors for pixel art. For extremely varied photos, bin to a weighted 5-bit RGB grid.
+  if(freq.size>8192){
+    const bins=new Map();for(let [v,n] of freq){const r=v>>>16,g=(v>>>8)&255,b=v&255,k=((r>>3)<<10)|((g>>3)<<5)|(b>>3),e=bins.get(k)||[0,0,0,0];e[0]+=r*n;e[1]+=g*n;e[2]+=b*n;e[3]+=n;bins.set(k,e)}
+    return [...bins.values()].map(([r,g,b,n])=>({lab:rgbToLab([r/n/255,g/n/255,b/n/255]),n,hex:rgbHex([r/n/255,g/n/255,b/n/255])}));
+  }
+  return [...freq].map(([v,n])=>{const rgb=[(v>>>16)/255,((v>>>8)&255)/255,(v&255)/255];return {lab:rgbToLab(rgb),n,hex:rgbHex(rgb)}});
+}
+const labDist=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;
+function extractColors(data,count){
+  const all=imageColors(data);if(!all.length)return [];
+  if(all.length<=count)return all.sort((a,b)=>a.lab[0]-b.lab[0]).map(p=>p.hex);
+  count=Math.min(count,all.length);
+  let centers=[all.reduce((a,b)=>b.n>a.n?b:a).lab],dists=all.map(()=>Infinity);
+  while(centers.length<count){
+    const last=centers[centers.length-1];let best=0,max=-1;
+    all.forEach((v,i)=>{dists[i]=Math.min(dists[i],labDist(v.lab,last));const value=dists[i]*Math.sqrt(v.n);if(value>max){max=value;best=i}});
+    centers.push(all[best].lab);
+  }
+  for(let step=0;step<12;step++){
+    const sums=centers.map(()=>[0,0,0,0]);
+    for(let v of all){let best=0,d=Infinity;centers.forEach((c,i)=>{const q=labDist(c,v.lab);if(q<d){d=q;best=i}});for(let k=0;k<3;k++)sums[best][k]+=v.lab[k]*v.n;sums[best][3]+=v.n}
+    centers=centers.map((c,i)=>sums[i][3]?sums[i].slice(0,3).map(v=>v/sums[i][3]):c);
+  }
+  return [...new Set(centers.sort((a,b)=>a[0]-b[0]).map(l=>mapGamut(labToLch(l)).hex))];
+}
+function indexMap(data,pal){
+  const mapped=new Int8Array(data.width*data.height);mapped.fill(-1);
+  if(!pal.length)return mapped;
+  const labs=pal.map(x=>rgbToLab(hexRgb(x))),lut=new Map();
+  for(let n=0,i=0;n<mapped.length;n++,i+=4){
+    if(!data.data[i+3])continue;const r=data.data[i],g=data.data[i+1],b=data.data[i+2],key=(r<<16)|(g<<8)|b;
+    let idx=lut.get(key);if(idx===undefined){const lab=rgbToLab([r/255,g/255,b/255]);let best=Infinity;idx=0;labs.forEach((p,j)=>{const d=labDist(lab,p);if(d<best){best=d;idx=j}});lut.set(key,idx)}
+    mapped[n]=idx
+  }
+  return mapped;
+}
+function recolor(data,pal,sourcePal=sourcePalette,mapped=sourceMap){
+  if(!sourcePal.length||!pal.length||!mapped)return new ImageData(new Uint8ClampedArray(data.data),data.width,data.height);
+  let out=new Uint8ClampedArray(data.data),rgb=pal.map(x=>hexRgb(x).map(v=>Math.round(v*255)));
+  for(let n=0,i=0;n<mapped.length;n++,i+=4){let idx=mapped[n];if(idx<0)continue;let q=sourcePal.length===1?Math.floor(pal.length/2):Math.round(idx*(pal.length-1)/(sourcePal.length-1));out.set(rgb[q],i)}
+  return new ImageData(out,data.width,data.height)
+}
+function refreshSource(){
+  if(!source)return;
+  const n=clamp(Math.floor(getNum("extractCount",7)),2,32);$("extractCount").value=n;
+  sourcePalette=extractColors(source.data,n);sourceMap=indexMap(source.data,sourcePalette);sourceVersion++;assetsVersion++;
+  $("sourcePalette").replaceChildren(...sourcePalette.map(h=>{const el=document.createElement("span");el.style.background=h;el.title=h;return el}));
+  $("sourceHint").textContent=sourcePalette.length?sourcePalette.length+" 色を抽出。候補画像は暗→明の順位で置換。":"不透明な色がありません。";
+  invalidate(false)
+}
+function canvasFromData(data){let c=document.createElement("canvas");c.width=data.width;c.height=data.height;c.getContext("2d").putImageData(data,0,0);return c}
+function setSource(data,name,pal=null){
+  source={data,name};sourceVersion++;assetsVersion++;
+  $("imageInfo").textContent=name+" · "+data.width+"×"+data.height+" px";
+  if(pal&&pal.length){sourcePalette=pal;sourceMap=indexMap(source.data,pal);$("sourcePalette").replaceChildren(...pal.map(h=>{let e=document.createElement("span");e.style.background=h;e.title=h;return e}));$("sourceHint").textContent=pal.length+" 色を復元。"}
+  else refreshSource();
+  invalidate(false)
+}
+async function readImageFile(file){
+  let bmp;try{bmp=await createImageBitmap(file)}catch(e){throw Error("画像を読み込めませんでした")}
+  try{
+    if(!bmp.width||!bmp.height||bmp.width*bmp.height>4_194_304)throw Error("試作版は最大419万ピクセルの画像に対応しています");
+    const c=document.createElement("canvas");c.width=bmp.width;c.height=bmp.height;let ctx=c.getContext("2d",{willReadFrequently:true});ctx.drawImage(bmp,0,0);
+    setSource(ctx.getImageData(0,0,c.width,c.height),file.name);setStatus("画像を読み込みました")
+  }finally{bmp.close()}
+}
+function demoTexture(){
+  const cols=["#201719","#302125","#3A292D","#493337","#583E45","#65454D","#76565D"].map(h=>hexRgb(h).map(v=>Math.round(v*255)));
+  let d=new ImageData(16,16);
+  const pattern=[3,11,6,13];
+  for(let y=0;y<16;y++)for(let x=0;x<16;x++){
+    let v=2+((x*17+y*11)%7<2?1:0);if(y%4===0||x===pattern[y>>2])v=0;else if(y%4===1||x===pattern[y>>2]+1)v=5;else if((x*13+y*7)%9===0)v=6;else if((x*3+y*7)%5===0)v=1;
+    let n=(y*16+x)*4;d.data.set([...cols[v],255],n)
+  }
+  setSource(d,"緋檀サンプル")
+}
+function captureCandidate(label=null,colors=null){
+  if(candidates.length>=12){setStatus("比較候補は最大12件。不要な候補を削除してください");return}
+  const g=active();candidates.push({id:uid(),name:label||g.name+" / "+(candidates.length+1),colors:colors||computeRamp(g).colors.map(x=>x.hex)});assetsVersion++;invalidate(false);setStatus("比較候補を追加しました")
+}
+function exportPng(data,name){canvasFromData(data).toBlob(b=>{if(b)download(b,safeName(name)+".png")})}
+function safeName(s){return String(s).trim().replace(/[<>:"/\\|?*\x00-\x1f]/g,"_").slice(0,80)||"tessera"}
+function download(blob,name){
+  const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500)
+}
+function previewCard(root,title,colors,data,opts={}){
+  let card=document.createElement("article");card.className="preview-card";card.dataset.preview=opts.id||"source";
+  let header=document.createElement("header"),label=document.createElement("span");label.textContent=title;header.append(label);
+  if(opts.id&&opts.id!=="live"){let del=document.createElement("button");del.textContent="×";del.title="候補を削除";del.onclick=()=>{candidates=candidates.filter(x=>x.id!==opts.id);assetsVersion++;invalidate(false)};header.append(del)}
+  if(data){let exp=document.createElement("button");exp.textContent="PNG";exp.onclick=()=>exportPng(data,title);header.append(exp)}
+  card.append(header);
+  const vp=document.createElement("div");vp.className="preview-viewport";
+  if(data){let cvs=canvasFromData(data),zoom=getNum("zoom",8);cvs.style.width=data.width*zoom+"px";cvs.style.height=data.height*zoom+"px";vp.append(cvs)}
+  else{let empty=document.createElement("p");empty.className="empty-text";empty.textContent="画像を読み込むと比較できます";vp.append(empty)}
+  card.append(vp);
+  let ramp=document.createElement("div");ramp.className="candidate-ramp";for(let h of colors||[]){let sw=document.createElement("i");sw.style.background=h;sw.title=h;ramp.append(sw)}card.append(ramp);root.append(card);
+}
+let lastPreviewKey="";
+function renderPreviews(){
+  const g=active(),pal=computeRamp(g).colors.map(c=>c.hex),root=$("previews"),key=JSON.stringify([sourceVersion,assetsVersion,g.name,pal,getNum("zoom",8)]);
+  if(key===lastPreviewKey)return;lastPreviewKey=key;
+  // Preserve common scroll positions when new previews are redrawn.
+  const scrollLeft=root.scrollLeft,oldVp=root.querySelector(".preview-viewport"),xy=oldVp?[oldVp.scrollLeft,oldVp.scrollTop]:[0,0];
+  root.replaceChildren();
+  previewCard(root,"元画像",sourcePalette,source?.data||null,{});
+  previewCard(root,"現在 / "+g.name,pal,source?recolor(source.data,pal):null,{id:"live"});
+  for(let c of candidates)previewCard(root,c.name,c.colors,source?recolor(source.data,c.colors):null,{id:c.id});
+  root.scrollLeft=scrollLeft;
+  let sync=false;root.querySelectorAll(".preview-viewport").forEach(vp=>{
+    vp.scrollLeft=xy[0];vp.scrollTop=xy[1];vp.addEventListener("scroll",()=>{if(sync)return;sync=true;root.querySelectorAll(".preview-viewport").forEach(q=>{if(q!==vp){q.scrollLeft=vp.scrollLeft;q.scrollTop=vp.scrollTop}});sync=false})
+  });
+}
+/* Interaction wiring */
+function change(id,fn){$(id).addEventListener("change",fn)}
+function click(id,fn){$(id).addEventListener("click",fn)}
+click("addGroup",()=>{const g=makeRamp("新しい素材","#867884");groups.push(g);chooseGroup(g.id);$("groupName").focus();$("groupName").select()});
+click("duplicateGroup",()=>{let g=structuredClone(active());g.id=uid();g.name+=" コピー";groups.push(g);chooseGroup(g.id)});
+click("removeGroup",()=>{if(groups.length<=1)return;const idx=groups.findIndex(g=>g.id===activeId);groups.splice(idx,1);chooseGroup(groups[Math.max(0,idx-1)].id)});
+change("groupName",()=>{active().name=$("groupName").value.trim().slice(0,64)||"Untitled";invalidate()});
+$("modes").addEventListener("click",ev=>{if(!ev.target.dataset.mode)return;const g=active();if(ev.target.dataset.mode==="curve")ensureCurve(g);else g.mode=ev.target.dataset.mode;pickTarget="edit";$("pickTarget").value="edit";selectedControl=-1;invalidate()});
+change("blend",()=>{active().blend=$("blend").value;invalidate()});
+change("pickTarget",()=>{pickTarget=$("pickTarget").value;if(pickTarget==="shadow"||pickTarget==="light"){active().mode="anchors";selectedControl=-1}invalidate()});
+change("count",()=>{let g=active(),n=clamp(Math.floor(getNum("count",7)),2,32),old=g.samples;g.samples=Array.from({length:n},(_,i)=>{let t=i/(n-1),j=old.findIndex(s=>Math.abs(s.t-t)<1e-6);return {t,h:j>=0?old[j].h:null}});selectedSample=clamp(selectedSample,0,n-1);$("count").value=n;invalidate()});
+function colorPair(id,key){
+  const color=$(id+"Color"),hex=$(id+"Hex");
+  color.addEventListener("input",()=>{active()[key]=color.value.toUpperCase();hex.value=active()[key];invalidate()});
+  hex.addEventListener("change",()=>{let v=hex.value.trim();if(!v.startsWith("#"))v="#"+v;if(HEX.test(v)){active()[key]=v.toUpperCase();invalidate()}else{hex.value=active()[key];setStatus("6桁のHEXカラーを入力してください")}})
+}
+colorPair("base","base");colorPair("shadow","shadow");colorPair("light","light");
+for(let key of ["darkWidth","lightWidth"])change(key,()=>{active()[key]=clamp(getNum(key,.2),0,1);$(key).value=active()[key];invalidate()});
+change("hueMode",()=>{active().hueMode=$("hueMode").value;invalidate()});
+for(let key of ["shadowShift","highlightShift"]){
+  change(key,()=>{active()[key]=clamp(getNum(key,0),-360,360);$(key).value=active()[key];invalidate()});
+  $(key+"Range").addEventListener("input",()=>{active()[key]=getNum(key+"Range");$(key).value=active()[key];invalidate()})
+}
+click("addControl",()=>{let g=active(),r=computeRamp(g),t=(g.samples[selectedSample]?.t??.5);if(t>=1)t=.95;if(t<=0)t=.05;insertControl(t,r.sample(t))});
+click("removeControl",()=>{if(active().mode==="curve"&&active().nodes.length>2&&selectedControl>=0){active().nodes.splice(selectedControl,1);selectedControl=-1;invalidate()}});
+click("resetCurve",()=>{let g=active();g.nodes=pathNodes({...g,mode:"base"}).map(x=>({...x}));selectedControl=-1;invalidate()});
+click("uniformSamples",()=>{let g=active();g.samples.forEach((s,i)=>s.t=i/(g.samples.length-1));invalidate()});
+click("arcSamples",()=>{let g=active(),r=computeRamp(g);if(r.measure.dist<1e-10)return;g.samples.forEach((s,i)=>s.t=r.measure.toT(r.measure.dist*i/(g.samples.length-1)));invalidate()});
+change("sampleT",()=>moveSample(selectedSample,clamp(getNum("sampleT",50)/100)));
+change("sampleH",()=>{active().samples[selectedSample].h=wrapH(getNum("sampleH",0));invalidate()});
+click("clearHue",()=>{active().samples[selectedSample].h=null;invalidate()});
+click("saveCandidate",()=>captureCandidate());
+click("saveL",()=>captureCandidate(active().name+" / L連動",computeRamp(active(),"lightness").colors.map(c=>c.hex)));
+click("saveArc",()=>captureCandidate(active().name+" / 距離連動",computeRamp(active(),"distance").colors.map(c=>c.hex)));
+click("clearCandidates",()=>{candidates=[];assetsVersion++;invalidate(false)});
+const adjustVals=()=>({h:clamp(getNum("adjustH"),-360,360),c:clamp(getNum("adjustC",100),0,300),l:clamp(getNum("adjustL"),-100,100)});
+click("applyAdjust",()=>{let g=active();applyTransformed(g,transformed(g,adjustVals()));selectedControl=-1;invalidate();setStatus("素材行を変換しました")});
+click("adjustCandidate",()=>captureCandidate(active().name+" / 色調整",transformed(active(),adjustVals())));
+click("resetAdjust",()=>{for(let [id,v] of [["adjustH",0],["adjustC",100],["adjustL",0]])$(id).value=v});
+click("openImage",()=>$("imageInput").click());
+change("imageInput",async()=>{let file=$("imageInput").files[0];if(file){try{await readImageFile(file)}catch(e){setStatus(e.message)}}$("imageInput").value=""});
+click("demoImage",demoTexture);
+click("extractPalette",()=>{if(source)refreshSource();else setStatus("先に画像を開いてください")});
+click("extractToGroup",()=>{if(!sourcePalette.length){setStatus("抽出色がありません");return}let g=groupFromColors(source.name.replace(/\.[^.]+$/,""),sourcePalette);groups.push(g);chooseGroup(g.id);setStatus("抽出パレットを素材行に追加しました")});
+change("zoom",()=>invalidate(false));
+click("exportLive",()=>{if(!source){setStatus("画像を開いてください");return}exportPng(recolor(source.data,computeRamp(active()).colors.map(c=>c.hex)),active().name)});
+function gpl(rows){
+  return "GIMP Palette\nName: Tessera\nColumns: 8\n#\n"+rows.flatMap(g=>computeRamp(g).colors.map((c,i)=>hexRgb(c.hex).map(v=>String(Math.round(v*255)).padStart(3," ")).join(" ")+"\t"+String(g.name).replace(/[\r\n]/g," ")+" "+(i+1))).join("\n")+"\n"
+}
+function exportGpl(gs,name){download(new Blob([gpl(gs)],{type:"text/plain;charset=utf-8"}),safeName(name)+".gpl")}
+click("exportAll",()=>exportGpl(groups,"Tessera-palettes"));click("exportGroup",()=>exportGpl([active()],active().name));
+click("importPalette",()=>$("gplInput").click());
+change("gplInput",async()=>{const f=$("gplInput").files[0];if(f){try{
+  const lines=(await f.text()).split(/\r?\n/),colors=[];
+  if(!lines[0]?.startsWith("GIMP Palette"))throw Error("GPL形式のパレットではありません");
+  for(let l of lines){const m=l.match(/^\s*(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})(?:\s|$)/);if(m&&m.slice(1).every(v=>Number(v)<=255))colors.push(rgbHex(m.slice(1).map(v=>Number(v)/255)))}
+  if(!colors.length)throw Error("有効な色がありません");
+  let n=0;for(let i=0;i<colors.length;i+=32){if(groups.length>=128)break;const g=groupFromColors(f.name.replace(/\.gpl$/i,"")+(colors.length>32?" "+(++n):""),colors.slice(i,i+32));groups.push(g);chooseGroup(g.id)}setStatus("GPLを素材行に追加しました");
+}catch(e){setStatus(e.message)}}$("gplInput").value=""});
+async function copyText(str){try{await navigator.clipboard.writeText(str);setStatus("コピーしました")}catch{const ta=document.createElement("textarea");ta.value=str;ta.style.position="fixed";ta.style.opacity="0";document.body.append(ta);ta.select();let ok=document.execCommand("copy");ta.remove();setStatus(ok?"コピーしました":"コピーできませんでした")}}
+click("copyHex",()=>copyText(lastComputed.colors[selectedSample].hex));click("copyRamp",()=>copyText(computeRamp(active()).colors.map(c=>c.hex).join("\n")));
+click("saveProject",()=>{
+  const project={format:"Tessera",version:1,groups,activeId,candidates,source:source?{name:source.name,width:source.data.width,height:source.data.height,palette:sourcePalette,png:canvasFromData(source.data).toDataURL("image/png")}:null};
+  download(new Blob([JSON.stringify(project,null,2)],{type:"application/json"}),"Tessera-project.json");setStatus("プロジェクトを保存しました")
+});
+click("openProject",()=>$("projectInput").click());
+async function loadProject(o){
+  if(!o||o.format!=="Tessera"||o.version!==1)throw Error("Tesseraプロジェクト形式ではありません");
+  const next=validateGroups(o.groups),cand=(Array.isArray(o.candidates)?o.candidates:[]).filter(c=>Array.isArray(c.colors)&&c.colors.length&&c.colors.length<=32&&c.colors.every(h=>HEX.test(h))).slice(0,12).map(c=>({name:String(c.name||"候補").slice(0,80),id:uid(),colors:c.colors}));
+  let nextSource=null;
+  if(o.source){
+    if(typeof o.source.png!=="string"||!o.source.png.startsWith("data:image/png;base64,")||!(o.source.width*o.source.height>0&&o.source.width*o.source.height<=4_194_304))throw Error("プロジェクト画像が無効です");
+    const img=new Image();img.src=o.source.png;await img.decode();
+    if(img.width*img.height>4_194_304||img.width!==o.source.width||img.height!==o.source.height)throw Error("プロジェクト画像サイズが無効です");
+    const c=document.createElement("canvas");c.width=img.width;c.height=img.height;const ctx=c.getContext("2d");ctx.drawImage(img,0,0);
+    nextSource={data:ctx.getImageData(0,0,c.width,c.height),name:String(o.source.name||"Image"),pal:Array.isArray(o.source.palette)&&o.source.palette.length<=32&&o.source.palette.every(x=>HEX.test(x))?o.source.palette:null}
+  }
+  groups=next;activeId=groups.some(g=>g.id===o.activeId)?o.activeId:groups[0].id;candidates=cand;
+  if(nextSource)setSource(nextSource.data,nextSource.name,nextSource.pal);else{source=null;sourcePalette=[];sourceMap=null;$("imageInfo").textContent="";$("sourcePalette").replaceChildren();$("sourceHint").textContent="画像を開いて抽出してください";sourceVersion++}
+  assetsVersion++;chooseGroup(activeId);setStatus("プロジェクトを開きました")
+}
+change("projectInput",async()=>{let f=$("projectInput").files[0];if(f){try{if(f.size>32*1024*1024)throw Error("プロジェクトは32MiBまでです");await loadProject(JSON.parse(await f.text()))}catch(e){setStatus(e.message)}}$("projectInput").value=""});
+new ResizeObserver(()=>invalidate(false,false)).observe(graph);
+loadLocal();demoTexture();invalidate();
+/* Public test surface; all data remains local. */
+window.Tessera={rgbToLab,labToRgb,labToLch,lchToLab,mapGamut,hexRgb,rgbHex,hexLch,wrapH,deltaH,rgbToHsv,hsvToRgb,makeRamp,computeRamp,extractColors,indexMap,recolor,groupFromColors,measurePath,getState:()=>({groups:structuredClone(groups),activeId,candidates:structuredClone(candidates),sourcePalette:sourcePalette.slice(),selectedSample,selectedControl,colors:computeRamp(active()).colors}),loadProject};
+</script>
+</body>
+</html>
