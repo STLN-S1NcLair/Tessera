@@ -6,5 +6,13 @@ Tessera は、ピクセルアートやゲーム用テクスチャの配色制作
 
 - [設計方針・仕様](DESIGN.md)
 - [初期プロトタイプの操作方法・制約](PROTOTYPE.md)
-- ローカルで `index.html` をブラウザーで開くと動作します。ネット接続・アプリの追加インストールは不要です。
+## デスクトップ版
 
+- Tauri 2 + Rust、Vanilla JS、Liner CSS（frame-css）を同梱。外部サーバーなしで実行。
+- 初回ビルドには Node.js、Rust MSVC、Visual Studio C++ Build Tools、WebView2 が必要。
+- `npm run desktop` でフロントエンド生成・コンパイル・起動。
+- `npm run build` と `npm run preview` でローカルのブラウザー確認（127.0.0.1:4389）。
+- `node core-test.cjs` で色計算テスト。Playwrightで `TESSERA_TEST_URL=http://127.0.0.1:4389/` を指定して `node smoke-test.cjs`。
+- 共通デザインは `vendor/frame-css` の Git submodule を参照。ビルド時にそのコミットの liner-css スキル同梱物（CSS、フォント、アイコン、ライセンス）を `dist/liner-css` に取り込みます。Tessera固有の配置は tessera.css に分離。アプリ稼働中は外部サーバーへアクセスしません。
+- 初回クローン後は `git submodule update --init --recursive` で記録済みのバージョンを取得。
+- 最新の frame-css を採用するときは `npm run design:update`（masterを取得して再ビルド）。動作確認後、Tessera側の `vendor/frame-css` の参照コミットをコミットすると、他の環境も同じデザインを再現できます。既定のビルドはネット接続なしでピン留め済みの資材を使用します。

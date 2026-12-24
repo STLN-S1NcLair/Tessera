@@ -1,0 +1,4 @@
+[submodule "vendor/frame-css"]
+	path = vendor/frame-css
+	url = https://github.com/STLN-S1NcLair/frame-css.git
+	branch = master

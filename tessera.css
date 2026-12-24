@@ -1,0 +1,292 @@
+/* Tessera workbench; common tokens and interactive states come from Liner CSS. */
+.workspace{
+  --bg:var(--color-bg-0);--panel:var(--color-bg-1);--input:var(--color-bg-0);
+  --line:var(--color-border);--line2:var(--ui-field-line);--muted:var(--color-text-0);
+  --ink:var(--color-text-2);--accent:var(--color-accent-1);--danger:var(--color-red-1);
+  --dock-space:.625rem;
+  width:100%;max-width:none;margin:0;padding:0;height:100dvh;display:flex;flex-direction:column;font-size:14px;line-height:1.75;overflow:hidden;
+}
+.workspace h1,.workspace h2,.workspace h3,.workspace p{margin:0;padding:0}
+.workspace h2{font-size:1rem;font-weight:700;line-height:1.35}
+.workspace h3{font-size:.85rem;font-weight:700;line-height:1.35}
+.workspace button:not(.color-tile),.workspace input,.workspace select{font-family:var(--font-family);font-size:inherit;line-height:1.4;min-height:2rem}
+.workspace button:not(.color-tile){padding:.3rem .65rem;white-space:nowrap}
+.workspace input[type=text],.workspace input[type=number],.workspace select{padding:.3rem .55rem;min-width:0}
+.workspace input[type=color]{padding:2px;width:30px;min-width:30px;cursor:pointer}
+.workspace input[type=range]{width:100%;min-height:22px;accent-color:var(--accent)}
+.workspace [hidden],.workspace .hide{display:none!important}
+.workspace .workbar{display:flex;align-items:center;gap:var(--space-close);padding:.55rem 1rem;border-bottom:var(--border-width) solid var(--line);flex:none;background:var(--bg);flex-wrap:wrap}
+.workspace .workbar h1{font-size:1.5rem;line-height:1.35}
+.workspace .top-tools{margin-left:auto;display:flex;gap:var(--space-close);align-items:center;flex-wrap:wrap;max-width:100%}
+.workspace .status{color:var(--muted);font-size:12px;max-width:36ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.small,.tiny{color:var(--muted);line-height:1.5}.small{font-size:12px}.tiny{font-size:11px}.accent{color:var(--accent)}
+.row{display:flex;align-items:center;gap:var(--space-close);min-width:0}.wrap{flex-wrap:wrap}.spacer{flex:1;min-width:0}.inline-gap{margin-top:var(--space-close)}
+/* Four independent scrollable panes. Left width remains useful at large window sizes. */
+.workspace .docking-workspace{flex:1;min-height:0;min-width:0;width:100%;display:grid;grid-template-columns:clamp(340px,30vw,455px) minmax(0,1fr);grid-template-rows:minmax(190px,.70fr) minmax(0,1.30fr);grid-template-areas:"materials compare" "plane settings";gap:1px;background:var(--line);overflow:hidden}
+.dock-pane{background:var(--panel);min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;margin:0}
+.materials-pane{grid-area:materials}.compare-pane{grid-area:compare}.plane-pane{grid-area:plane}.settings-pane{grid-area:settings}
+.pane-head{display:flex;align-items:center;gap:var(--space-close);padding:.45rem var(--dock-space);min-height:2.65rem;flex:none;background:var(--bg);border-bottom:var(--border-width) solid var(--line);flex-wrap:wrap}
+.pane-head>*{min-width:0}.pane-head .row{flex-wrap:wrap}
+.material-body,.compare-body,.plane-body,.settings-body{min-width:0;min-height:0;flex:1;overflow:auto;padding:var(--dock-space)}
+.material-body{display:flex;flex-direction:column;gap:var(--space-close)}
+#groups{min-height:0;overflow:auto;flex:1}
+.group-row{display:grid;grid-template-columns:minmax(72px,.75fr) minmax(0,1fr) auto;align-items:center;gap:var(--space-close);border-bottom:var(--border-width) solid var(--line);border-left:3px solid transparent;padding:.45rem .5rem;cursor:pointer;min-height:39px;background:none}
+.group-row:hover,.group-row.active{background:var(--color-bg-2)}.group-row.active{border-left-color:var(--accent)}
+.group-name{font-size:14px;font-weight:700;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;grid-column:1;grid-row:1}
+.group-count{font-size:11px;color:var(--muted);grid-column:3;grid-row:1;white-space:nowrap}
+.ramp-mini{grid-column:2;grid-row:1;display:flex;height:24px;min-width:0;border:var(--border-width) solid var(--bg)}.ramp-mini>i{flex:1;min-width:0}
+.group-actions{display:flex;gap:var(--space-close);flex-wrap:wrap;flex:none}
+.plane-body{display:flex;flex-direction:column;gap:.25rem}.plane-body>*{flex:none}
+.plane-mode{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-close);padding-bottom:.25rem}
+.tab{display:flex;gap:2px;flex-wrap:wrap}.tab button{border-radius:var(--button-radius);border-color:transparent;background:transparent}.tab button.active{background:var(--color-bg-2);color:var(--color-accent-2);border-color:var(--accent)}
+.graph-holder{position:relative;width:100%;container-type:inline-size}
+.graph{width:100%;display:block;/* Plot dimensions follow the pane. */height:100%;min-height:150px;background:var(--bg);border:var(--border-width) solid var(--line);touch-action:none;cursor:crosshair}
+.huebar{width:100%;height:25px;display:block;touch-action:none;cursor:ew-resize}
+.graph-controls{display:flex;flex-wrap:wrap;gap:.25rem;align-items:center}.graph-controls .spacer{display:none}
+.graph-legend{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap;font-size:11px;color:var(--muted)}
+.legend-control{height:9px;width:9px;border:1px solid var(--accent);display:inline-block;transform:rotate(45deg);margin-right:5px}
+.legend-sample{height:10px;width:10px;border:1px solid var(--color-text-2);background:var(--color-purple-1);display:inline-block;border-radius:50%;margin-right:5px}
+.legend-gamut{width:11px;height:9px;display:inline-block;background:var(--color-bg-2);border:1px dashed var(--muted);margin-right:5px}
+.curve-info{font-size:11px;color:var(--muted);min-height:2lh;line-height:1.5}
+.compare-body{display:flex;flex-direction:column;gap:var(--space-close)}
+.compare-tools{flex:none}.compare-tools .row{flex-wrap:wrap}
+.previews{display:flex;align-items:flex-start;overflow:auto;gap:var(--space-close);padding:2px 2px 6px;flex:1 1 auto;min-height:160px}
+.preview-card{min-width:165px;max-width:420px;flex:0 0 auto;border:var(--border-width) solid var(--line);background:var(--bg);padding:.45rem;display:flex;flex-direction:column;gap:.3rem}
+.preview-card-head{display:flex;justify-content:space-between;align-items:center;gap:var(--space-close);min-height:26px;width:100%;margin:0;padding:0;font-size:12px;font-weight:700}
+.workspace .preview-card button{font-size:11px;min-height:25px;padding:2px 6px}
+.preview-viewport{min-width:150px;min-height:96px;max-width:400px;max-height:330px;overflow:auto;display:flex;align-items:flex-start;justify-content:flex-start;background-color:var(--color-bg-2);background-image:conic-gradient(var(--color-bg-1) 25%,var(--color-bg-2) 0 50%,var(--color-bg-1) 0 75%,var(--color-bg-2) 0);background-size:16px 16px}
+.preview-viewport canvas{image-rendering:pixelated;flex:none;display:block}.candidate-ramp{height:16px;display:flex;border:var(--border-width) solid var(--line)}.candidate-ramp i{flex:1}
+.extract-details{border-top:var(--border-width) solid var(--line);padding-top:.2rem;flex:none}.extract-details summary{cursor:pointer;font-size:12px;color:var(--color-text-1)}
+.source-palette{display:flex;flex-wrap:wrap;gap:2px;padding:3px 0;min-height:20px}.source-palette span{height:18px;width:18px;border:1px solid var(--line2);border-radius:1px}
+#extractCount{width:66px}
+.settings-body{display:flex;flex-direction:column;gap:var(--space-close)}
+.ramp-outer{padding-bottom:var(--space-close);border-bottom:var(--border-width) solid var(--line);flex:none;min-width:0}
+.ramp-main{display:flex;width:100%;height:66px;overflow-x:auto;padding:3px 0 5px;gap:3px}
+.color-tile{border:1px solid transparent;flex:1;min-width:57px;display:flex;flex-direction:column;align-items:stretch;padding:0;position:relative;cursor:pointer;overflow:hidden;background:var(--color-bg-2);border-radius:0}
+.color-tile.selected{outline:2px solid var(--accent);outline-offset:-2px;border-color:var(--accent)}
+.color-tile .fill{height:34px;min-height:34px;position:relative;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700}.color-tile .label{font:11px/18px var(--font-family);text-align:center;color:var(--color-text-1);white-space:nowrap}.color-tile .gamut{font:10px/13px var(--font-family);margin-left:auto;padding:0 3px;color:var(--color-yellow-2);background:var(--color-bg-2)}
+.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--dock-space);align-items:start;min-width:0;container-type:inline-size}
+.fieldset{min-width:0;padding:0 var(--dock-space) var(--dock-space) 0;display:grid;gap:var(--space-close);border-right:var(--border-width) solid var(--line)}
+.fieldset-title{display:flex;justify-content:space-between;align-items:center;gap:var(--space-close);font-weight:700;color:var(--ink);font-size:.85rem}
+.formgrid{display:grid;grid-template-columns:82px minmax(0,1fr);align-items:center;gap:.35rem;font-size:12px}.formgrid>*{min-width:0}.formgrid label{color:var(--muted)}.formgrid input[type=number],.formgrid select,.formgrid input[type=text]{width:100%;min-width:0}
+.value-field{display:flex;gap:.35rem;align-items:center;min-width:0}.value-field input[type=text]{flex:1 1 0;width:0;min-width:0}.value-field input[type=color]{flex:0 0 30px;width:30px;min-width:30px}
+.swatch-current{height:32px;flex:0 0 32px;border:var(--border-width) solid var(--line2)}
+.range-pair{display:grid;grid-template-columns:minmax(0,1fr) 56px;gap:.3rem;align-items:center}.range-pair input[type=number]{width:56px}
+.adjust-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}.adjust-controls label{font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:4px}.adjust-controls input{width:100%}
+#groupName{max-width:180px}.adjust-fieldset{grid-column:1/-1;border-top:var(--border-width) solid var(--line);border-right:0;padding-top:var(--space-close)}
+.empty-text{padding:var(--frame-padding);font-size:13px;color:var(--muted)}
+@media(max-width:1280px){.settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.adjust-fieldset{grid-column:auto;border-top:0;border-right:0}}
+@media(max-width:950px){.workspace .docking-workspace{grid-template-columns:320px minmax(0,1fr)}.settings-grid{grid-template-columns:minmax(0,1fr)}.fieldset{border-right:0;border-bottom:var(--border-width) solid var(--line)}}
+@media(max-width:830px){.workspace .docking-workspace{display:flex;flex-direction:column;overflow:auto;gap:1px}.dock-pane{overflow:visible;flex:none}.material-body,.plane-body,.settings-body,.compare-body{overflow:visible}.materials-pane #groups{max-height:210px}.previews{max-height:420px}.plane-body .graph-holder{max-width:455px;align-self:center}.workspace .top-tools{margin-left:0}}
+@media(max-width:500px){.workspace .workbar{padding:.4rem .6rem}.pane-head .row{flex-wrap:wrap}.row:not(.wrap){flex-wrap:wrap}.group-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}.adjust-controls{grid-template-columns:1fr}.range-pair{grid-template-columns:minmax(0,1fr) 65px}}
+
+/* Keep the color plane and hue tool at the front; auxiliary operations can scroll. */
+.plane-body > .row.inline-gap{margin-top:0}
+.plane-body .graph-controls{margin-top:.25rem}
+.preview-card-head>span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.preview-card-head>button{flex:none}
+.settings-body>.plane-mode{padding-bottom:.3rem;border-bottom:var(--border-width) solid var(--line)}
+
+/* Texture area is dedicated to images; extraction settings join the lower inspector. */
+.compare-body .previews{margin:0;min-height:0;align-items:flex-start;overflow:auto}
+.compare-body .previews .preview-card{flex:none}
+.settings-body .extract-details{margin-top:var(--space-close);padding-bottom:var(--dock-space)}
+@media(min-width:1400px){
+.settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.adjust-fieldset{grid-column:auto;border-top:0;border-right:0;padding-top:0}
+.adjust-controls{grid-template-columns:minmax(0,1fr)}
+.adjust-controls label{display:grid;grid-template-columns:1fr minmax(70px,.75fr);align-items:center}
+}
+
+.compare-pane .pane-head .compare-tools{min-width:0}
+.compare-pane .pane-head .compare-tools .row{gap:.35rem}
+
+/* Dock splitters. Three independent dimensions are persisted in the local UI state. */
+.workspace .docking-workspace{grid-template-columns:minmax(0,var(--dock-left,30%)) 9px minmax(0,1fr);grid-template-rows:minmax(0,1fr);grid-template-areas:none;gap:0;background:var(--bg)}
+.dock-column{min-height:0;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,var(--dock-top,35%)) 9px minmax(0,1fr);overflow:hidden}
+.dock-column>.dock-pane{grid-area:auto;min-height:0;min-width:0}
+.dock-splitter{position:relative;touch-action:none;user-select:none;background:var(--color-bg-0);z-index:1;display:flex;align-items:center;justify-content:center}
+.dock-splitter::before{content:"";display:block;background:var(--color-border)}
+.split-vertical{cursor:col-resize}.split-vertical::before{width:1px;height:100%}
+.split-horizontal{cursor:row-resize}.split-horizontal::before{height:1px;width:100%}
+.dock-splitter:hover::before,.dock-splitter:focus-visible::before,.dock-splitter.dragging::before{background:var(--accent)}
+.split-vertical:hover::before,.split-vertical:focus-visible::before,.split-vertical.dragging::before{width:3px}
+.split-horizontal:hover::before,.split-horizontal:focus-visible::before,.split-horizontal.dragging::before{height:3px}
+.workspace.resizing *{cursor:inherit!important;user-select:none!important}
+.workspace.resizing[data-axis="x"]{cursor:col-resize}.workspace.resizing[data-axis="y"]{cursor:row-resize}
+.plane-pane .pane-head #planeMenuButton{padding:0;width:2rem;height:2rem;min-width:2rem}
+.workspace .plane-menu{position:fixed;z-index:50;min-width:210px;max-width:min(300px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;margin:0;padding:.6rem;box-shadow:0 4px 16px #0008;display:grid;gap:.3rem;background:var(--color-bg-1);border:var(--border-width) solid var(--color-border)}
+.plane-menu .row{display:flex;flex-wrap:nowrap}.plane-menu .row select{flex:1;min-width:0}
+.plane-menu .ui-divider{margin:.3rem 0}
+.plane-menu-actions{display:flex;flex-direction:column;gap:.25rem}
+.workspace .plane-menu button{display:block;text-align:left;white-space:normal;border-radius:var(--button-radius)}
+.workspace .numeric-range,.workspace .range-pair{display:grid;grid-template-columns:minmax(0,1fr) 58px;gap:.35rem;align-items:center;min-width:0;}
+.workspace .numeric-range input[type=range],.workspace .range-pair input[type=range]{min-width:0;width:100%}
+.workspace input[type=number]{appearance:textfield;font-variant-numeric:tabular-nums;text-align:right}
+.workspace input[type=number]::-webkit-inner-spin-button,.workspace input[type=number]::-webkit-outer-spin-button{appearance:none;margin:0}
+.workspace .numeric-range input[type=number],.workspace .range-pair input[type=number]{width:58px;min-width:0;text-align:right;padding:.25rem .3rem;font-size:12px}
+.workspace .formgrid input[type=number][readonly]{width:76px;justify-self:end;padding:.25rem .35rem}
+.workspace .adjust-controls label{display:flex;flex-direction:column;align-items:stretch;gap:.25rem}
+.workspace .adjust-controls .numeric-range{width:100%}
+.workspace .extract-details .numeric-range{width:190px;max-width:100%}
+.settings-body{container-type:inline-size}
+.settings-grid{container-type:normal;grid-template-columns:repeat(2,minmax(0,1fr))}
+.adjust-fieldset{grid-column:auto;border-top:0;padding-top:0}
+@container (min-width:920px){.settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:520px){.settings-grid{grid-template-columns:minmax(0,1fr)}.fieldset{border-right:0}}
+@media(max-width:830px){.workspace .docking-workspace{display:flex;flex-direction:column}.dock-column{display:contents}.dock-splitter{display:none}.materials-pane{order:0}.compare-pane{order:1}.plane-pane{order:2}.settings-pane{order:3}}
+
+/* Every numeric setting can use the full width of its column. */
+.workspace .wide-slider-field{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 58px;grid-template-rows:auto auto;gap:.15rem .35rem}
+.workspace .wide-slider-field>label{grid-column:1;grid-row:1;align-self:center}
+.workspace .wide-slider-field>input[type=number]{grid-column:2;grid-row:1;justify-self:end}
+.workspace .wide-slider-field>input[type=range]{grid-column:1/-1;grid-row:2;width:100%;margin:0}
+.workspace .wide-slider-field:has(>input[readonly])>input[type=range]{display:none}
+.workspace .wide-slider-field:has(>input[readonly]){grid-template-rows:auto}
+.workspace .wide-slider-field>input[readonly]{width:58px}
+@container (min-width:760px){.settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (min-width:980px){.settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (min-width:521px) and (max-width:759px){.settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (min-width:760px) and (max-width:979px){.adjust-fieldset{grid-column:1/-1;border-top:var(--border-width) solid var(--line);padding-top:var(--dock-space)}.adjust-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Curve geometry lives in the plane; discrete samples live in their own t strip. */
+.sample-strip{margin:.15rem 0 .25rem;min-width:0}
+.sample-strip>.row{min-height:19px;padding:0 2px}
+.workspace #sampleMenuButton{padding:0;width:1.6rem;min-height:1.6rem;height:1.6rem;min-width:1.6rem}
+.samplebar{width:100%;height:37px;display:block;touch-action:none;cursor:ew-resize;outline-offset:1px}
+.samplebar:focus-visible{outline:1px solid var(--accent)}
+.ramp-main{height:auto;min-height:38px;gap:4px;display:flex;flex-wrap:wrap;overflow:visible;padding:3px 1px}
+.ramp-main .color-tile{width:32px;height:32px;min-width:32px;min-height:32px;max-width:32px;max-height:32px;flex:0 0 32px;border:var(--border-width) solid var(--line);padding:0;overflow:hidden}
+.ramp-main .color-tile .fill{width:100%;height:100%;min-height:0;font-size:11px;font-weight:600}
+.ramp-main .color-tile .label{display:none}
+.ramp-main .color-tile .gamut{position:absolute;right:0;top:0;font-size:8px;line-height:9px;padding:0 1px}
+.ramp-main .color-tile.selected{outline:2px solid var(--accent);outline-offset:1px}
+.ramp-mini{height:auto;min-height:16px;flex-wrap:wrap;gap:2px;align-items:center;border:0}
+.ramp-mini>i{width:16px;height:16px;min-width:16px;flex:0 0 16px;border:var(--border-width) solid var(--bg)}
+.candidate-ramp{height:auto;min-height:12px;border:0;flex-wrap:wrap;gap:2px}
+.candidate-ramp i{width:14px;height:14px;flex:0 0 14px;border:var(--border-width) solid var(--line)}
+
+
+#lcGraph{cursor:default}
+#lcGraph.translating{cursor:grabbing}
+
+
+.plane-body>.graph-holder{flex:1 0 150px;min-height:150px;min-width:0}
+@media(max-width:830px){.plane-body>.graph-holder{flex:none;height:clamp(200px,60vw,420px)}}
+
+.workspace .detail-menu{width:min(310px,calc(100vw - 16px));max-width:calc(100vw - 16px);padding:.65rem;gap:.45rem;z-index:55;}
+.workspace .detail-menu .formgrid{grid-template-columns:80px minmax(0,1fr)}
+.workspace .detail-menu .value-field button{white-space:nowrap}
+.workspace .detail-menu:focus{outline:none}
+.workspace .detail-menu .swatch-current{width:24px;height:24px;flex:none}
+
+/* Compact contextual color controls: label, range and exact numeric value share a row. */
+.workspace .detail-menu .wide-slider-field{
+  grid-template-columns:67px minmax(0,1fr) 64px;
+  grid-template-rows:auto;gap:.35rem;align-items:center
+}
+.workspace .detail-menu .wide-slider-field>label{grid-column:1;grid-row:1;white-space:nowrap}
+.workspace .detail-menu .wide-slider-field>input[type=range],
+.workspace .detail-menu .wide-slider-field:has(>input[readonly])>input[type=range]{
+  display:block;grid-column:2;grid-row:1;width:100%;min-width:0;margin:0
+}
+.workspace .detail-menu .wide-slider-field>input[type=number],
+.workspace .detail-menu .wide-slider-field>input[type=number][readonly]{
+  grid-column:3;grid-row:1;width:64px;min-width:0;justify-self:end;padding:.25rem .3rem
+}
+.workspace .detail-menu .wide-slider-field>input[type=range]:disabled{opacity:.38;cursor:default}
+
+/* Live palette adjustment is a lightweight, movable in-app window. */
+.workspace .settings-grid{grid-template-columns:minmax(0,1fr)}
+.workspace .settings-grid>.fieldset{border-right:0;max-width:600px}
+.workspace .adjust-menu{width:min(340px,calc(100vw - 16px))}
+.workspace .adjust-menu .wide-slider-field{grid-template-columns:85px minmax(0,1fr) 64px}
+#adjustMenuHead{cursor:move;touch-action:none;user-select:none}
+#adjustLimit{min-height:1.4em;line-height:1.4}
+#adjustLimit{color:var(--color-yellow-2)}
+.workspace .adjust-menu p{line-height:1.4}
+
+/* Materials and independently editable child variants. */
+.group-name{display:flex;align-items:center;min-width:0;gap:.3rem}
+.group-name-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.workspace .group-expander{flex:0 0 17px;width:17px;height:22px;min-height:0;padding:0!important;border:0;background:transparent;border-radius:0;font-size:14px;line-height:1}
+.group-expander-space{flex:0 0 17px;width:17px}
+.group-row.variant-row{padding-left:1.2rem;background-color:color-mix(in srgb,var(--color-bg-1) 80%,var(--color-bg-2))}
+.group-row.variant-row:hover,.group-row.variant-row.active{background:var(--color-bg-2)}
+.variant-row .group-name{font-weight:400}
+.variant-row .group-expander-space{width:9px;flex-basis:9px;border-left:1px solid var(--line2);border-bottom:1px solid var(--line2);height:10px;align-self:center}
+.legacy-orphan{font-size:10px;color:var(--color-yellow-2);flex:none;font-weight:400}
+
+.workspace .adjust-menu{width:min(365px,calc(100vw - 16px))}
+.workspace .adjust-menu .wide-slider-field{grid-template-columns:100px minmax(0,1fr) 64px}
+#adjustMenuHead{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+#adjustTargetHint{margin-bottom:.35rem;color:var(--color-yellow-2)}
+
+/* Stable preview order, comparison card title drag handles, and frame-css disclosure icon. */
+.workspace .group-expander::before{
+  content:"";display:block;width:14px;height:14px;margin:auto;background:currentColor;
+  mask:url("liner-css/static/icons/chevron-down.svg") center/contain no-repeat;
+  transition:transform .15s ease;
+}
+.workspace .group-expander[aria-expanded=false]::before{transform:rotate(-90deg)}
+.preview-card{position:relative;min-width:0}
+.preview-card-head{cursor:grab;user-select:none;touch-action:none}
+.preview-card-head:active,.previews.reordering .preview-card-head{cursor:grabbing}
+.preview-card-head button{cursor:pointer}
+.preview-card.current-preview{border-color:var(--accent)}
+.preview-card .preview-card-head button:disabled{opacity:.65;cursor:default}
+.preview-card.preview-dragging{opacity:.45}
+.preview-card.drop-before::before,.preview-card.drop-after::after{
+  content:"";position:absolute;top:0;bottom:0;width:3px;background:var(--accent);pointer-events:none
+}
+.preview-card.drop-before::before{left:-6px}.preview-card.drop-after::after{right:-6px}
+
+/* Native-window-like title bar for the nonmodal adjustment window. */
+.workspace .adjust-menu{border-top:2px solid var(--line2)}
+.workspace #adjustMenuHead{
+ display:flex;align-items:center;justify-content:space-between;gap:.5rem;
+ margin:-.65rem -.65rem .1rem;padding:.3rem .4rem .3rem .65rem;
+ border-bottom:var(--border-width) solid var(--line2);background:var(--bg)
+}
+#adjustMenuTitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.workspace #closeAdjust{width:26px;height:26px;min-width:26px;min-height:26px;flex:none;padding:0;display:grid;place-items:center;font-size:20px;line-height:1;border-radius:var(--button-radius);cursor:pointer}
+
+/* Multi-material comparison target chooser and direct-manipulation card dragging. */
+.workspace .compare-target-menu{width:min(340px,calc(100vw - 16px));max-width:calc(100vw - 16px);z-index:57}
+#compareTargetsList{max-height:min(48vh,420px);overflow:auto;display:grid;gap:1px}
+.compare-target-row{display:flex;align-items:center;gap:.5rem;padding:.3rem .25rem;cursor:pointer;border-bottom:1px solid var(--line)}
+.compare-target-row.variant{padding-left:1.25rem}
+.compare-target-row span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.compare-target-row small{color:var(--accent);white-space:nowrap}
+.workspace .compare-target-row input[type=checkbox]{min-height:0;flex:none}
+.previews{position:relative}
+.preview-card.preview-placeholder{border:1px dashed var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--bg));opacity:1}
+.preview-card.preview-placeholder>*{visibility:hidden}
+.preview-ghost{position:fixed!important;z-index:80!important;margin:0!important;pointer-events:none!important;box-shadow:0 8px 22px #0009;border-color:var(--accent);opacity:1!important}
+@media(prefers-reduced-motion:reduce){.preview-ghost,.preview-card{transition:none!important}}
+
+#adjustAuto{line-height:1.4;color:var(--muted)}
+
+/* Quiet workspace: keep instructions available in accessible tooltips. */
+.workspace .quiet-ui{display:none!important}
+.workspace .quiet-status:not(.notice-error){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.workspace .quiet-status.notice-error{color:var(--color-yellow-2)}
+.workspace #adjustLimit:empty{display:none}
+.preview-card.editable-preview{cursor:pointer}
+.preview-card.editable-preview:not(.current-preview):hover{border-color:var(--line2)}
+.preview-card.editable-preview .preview-card-head:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.compare-target-row.current-target{background:var(--color-bg-2)}
+
+.group-row{user-select:none;touch-action:none}
+.group-row.palette-dragging{opacity:.45}
+.workspace .palette-drag-ghost{position:fixed!important;z-index:82;pointer-events:none;box-shadow:0 8px 22px #0009;background:var(--color-bg-2);border:1px solid var(--accent);opacity:.95}
+.compare-pane.palette-drop-target{outline:2px solid var(--accent);outline-offset:-2px}
+.preview-card.palette-insert-before::before{content:"";position:absolute;left:-6px;top:0;bottom:0;width:3px;background:var(--accent);pointer-events:none}
+
+/* Tabler outline icons, 24×24 source, 18px consistent painted slot. */
+.workspace button.tabler-button{display:inline-flex;align-items:center;justify-content:center;flex:none;width:34px;height:34px;min-width:34px;min-height:34px;padding:0;line-height:1}
+.workspace .preview-card button.tabler-button{width:28px;height:28px;min-width:28px;min-height:28px}
+.workspace #closeAdjust.tabler-button{width:26px;height:26px;min-width:26px;min-height:26px}
+.tabler-glyph{display:block;width:20px;height:20px;flex:none;background:currentColor;mask-repeat:no-repeat;mask-position:center;mask-size:contain}
+.workspace .preview-card .tabler-glyph,.workspace #closeAdjust .tabler-glyph{width:18px;height:18px}
+.workspace button.tabler-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}

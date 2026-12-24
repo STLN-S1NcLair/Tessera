@@ -1,0 +1,12 @@
+{
+  "name": "tessera",
+  "version": "0.2.0",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.cjs",
+    "desktop": "npm run build && cargo run --manifest-path src-tauri/Cargo.toml --features custom-protocol",
+    "preview": "npm run build && node scripts/preview.cjs",
+    "test": "node core-test.cjs",
+    "design:update": "git submodule update --init --remote -- vendor/frame-css && npm run build"
+  }
+}

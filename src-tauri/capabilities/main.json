@@ -1,0 +1,10 @@
+{
+  "identifier": "main",
+  "description": "Local palette workbench; no filesystem, shell or network plugins",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default"
+  ]
+}
