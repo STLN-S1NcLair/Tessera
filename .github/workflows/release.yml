@@ -62,6 +62,8 @@ jobs:
           Copy-Item -LiteralPath $installer[0].FullName -Destination release-files
           $bridgeVersion = (Get-Content aseprite/package.json -Raw | ConvertFrom-Json).version
           Copy-Item -LiteralPath dist-aseprite/Tessera-bridge.aseprite-extension -Destination "release-files/Tessera-bridge-v$bridgeVersion.aseprite-extension"
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          ./scripts/build-ai.ps1 -Destination "release-files/Tessera-ai-v$version.zip"
           Compress-Archive -Path dist/licenses,dist/THIRD_PARTY_NOTICES.md -DestinationPath release-files/third-party-licenses.zip
           Get-ChildItem release-files -File | ForEach-Object { (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant() + '  ' + $_.Name } | Set-Content release-files/SHA256SUMS.txt -Encoding UTF8
       - name: Verify and publish release

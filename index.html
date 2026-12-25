@@ -15,7 +15,7 @@
 <div class="workbar">
   <h1>Tessera</h1>
   <div class="top-tools">
-    <span id="status" class="status quiet-status" role="status"></span><button type="button" id="undoEdit" title="元に戻す (Ctrl+Z)" disabled>戻す</button><button type="button" id="redoEdit" title="やり直す (Ctrl+Y)" disabled>やり直す</button>
+    <span id="status" class="status quiet-status" role="status"></span><button type="button" id="editorApi" aria-pressed="false" title="ローカルAI編集を許可">AI OFF</button><button type="button" id="undoEdit" title="元に戻す (Ctrl+Z)" disabled>戻す</button><button type="button" id="redoEdit" title="やり直す (Ctrl+Y)" disabled>やり直す</button>
     <button type="button" id="saveProject" title="すべての素材・ヴァリアント・読み込んだ画像をJSONで保存">プロジェクト保存</button>
     <button type="button" id="openProject">開く</button><input id="projectInput" type="file" accept=".json,application/json" hidden>
     <button type="button" id="closeProject" title="プロジェクトを閉じる">閉じる</button>
@@ -161,5 +161,6 @@
 <script src="app.js"></script>
 <script src="sheet-sync.js"></script>
 <script src="selection-sync.js"></script>
+<script src="editor-api.js"></script>
 </body>
 </html>

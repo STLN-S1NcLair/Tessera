@@ -195,9 +195,107 @@ fn write_project_file(path: &std::path::Path, data: &[u8]) -> Result<(), String>
     Ok(())
 }
 
+
+// Local, opt-in editor mailbox. No listening socket and no caller-supplied file paths.
+struct EditorSession { id:String, last_heartbeat:u64 }
+static EDITOR_SESSION: Mutex<Option<EditorSession>> = Mutex::new(None);
+const EDITOR_LIMIT:usize=32*1024*1024;
+fn editor_now()->u64{std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64}
+fn editor_uuid(s:&str)->bool{s.len()==36&&s.bytes().enumerate().all(|(i,c)|if [8,13,18,23].contains(&i){c==b'-'}else{c.is_ascii_hexdigit()})}
+fn editor_root(app:&tauri::AppHandle)->Result<PathBuf,String>{
+    let dir=app.path().app_local_data_dir().map_err(|e|e.to_string())?.join("editor-api");
+    fs::create_dir_all(&dir).map_err(|e|e.to_string())?;
+    if !fs::symlink_metadata(&dir).map_err(|e|e.to_string())?.file_type().is_dir(){return Err("Invalid editor directory".into())}
+    Ok(dir)
+}
+fn editor_marker(root:&std::path::Path,session:&str)->Result<(),String>{
+    let json=format!("{{\"protocol\":1,\"session\":\"{}\",\"pid\":{},\"updatedAt\":{}}}",session,std::process::id(),editor_now());
+    write_project_file(&root.join("session.json"),json.as_bytes())
+}
+fn editor_marker_matches(root:&std::path::Path,session:&str)->bool{
+    let p=root.join("session.json");
+    let Ok(meta)=fs::symlink_metadata(&p) else{return false};
+    if !meta.file_type().is_file()||meta.len()>1024{return false}
+    fs::read_to_string(p).map(|s|s.contains(&format!("\"session\":\"{}\"",session))).unwrap_or(false)
+}
+fn editor_session_dir(root:&std::path::Path,session:&str)->Result<PathBuf,String>{
+    if !editor_uuid(session){return Err("Invalid editor session".into())}
+    let dir=root.join(session);
+    if !fs::symlink_metadata(&dir).map_err(|e|e.to_string())?.file_type().is_dir(){return Err("Invalid editor session directory".into())}
+    Ok(dir)
+}
+#[tauri::command]
+fn editor_startup_requested()->bool{std::env::args().any(|arg|arg=="--ai")}
+#[tauri::command]
+fn editor_start(app:tauri::AppHandle,session:String)->Result<(),String>{
+    if !editor_uuid(&session){return Err("Invalid editor session".into())}
+    let mut state=EDITOR_SESSION.lock().map_err(|e|e.to_string())?;
+    if state.is_some(){return Err("Editor API already enabled".into())}
+    let root=editor_root(&app)?;
+    let marker=root.join("session.json");
+    if let Ok(meta)=fs::symlink_metadata(&marker){
+        if meta.file_type().is_file()&&meta.modified().ok().and_then(|t|t.elapsed().ok()).map(|age|age.as_secs()<5).unwrap_or(false){return Err("Another Tessera editor session is active; wait or disable it".into())}
+    }
+    fs::create_dir(root.join(&session)).map_err(|e|e.to_string())?;
+    editor_marker(&root,&session)?;
+    *state=Some(EditorSession{id:session,last_heartbeat:editor_now()});
+    Ok(())
+}
+#[tauri::command]
+fn editor_poll(app:tauri::AppHandle,session:String)->Result<Option<(String,String)>,String>{
+    let mut state=EDITOR_SESSION.lock().map_err(|e|e.to_string())?;
+    let s=state.as_mut().filter(|s|s.id==session).ok_or("Editor API is disabled")?;
+    let root=editor_root(&app)?;
+    if !editor_marker_matches(&root,&session){return Err("Editor session was replaced".into())}
+    let dir=editor_session_dir(&root,&session)?;
+    if editor_now().saturating_sub(s.last_heartbeat)>=1000{editor_marker(&root,&session)?;s.last_heartbeat=editor_now();}
+    for entry in fs::read_dir(&dir).map_err(|e|e.to_string())?.flatten().take(512){
+        let name=entry.file_name();let Some(name)=name.to_str()else{continue};
+        let Some(id)=name.strip_prefix("request-").and_then(|n|n.strip_suffix(".json"))else{
+            // Abandoned responses have no effect; eventually remove only our response files.
+            if name.strip_prefix("response-").and_then(|n|n.strip_suffix(".json")).map(editor_uuid).unwrap_or(false)&&entry.metadata().ok().and_then(|m|m.modified().ok()).and_then(|t|t.elapsed().ok()).map(|age|age.as_secs()>90).unwrap_or(false){let _=fs::remove_file(entry.path());}
+            continue
+        };
+        if !editor_uuid(id){continue}
+        let path=entry.path();
+        let Ok(meta)=fs::symlink_metadata(&path)else{continue};
+        if !meta.file_type().is_file(){continue}
+        let claimed=dir.join(format!("claimed-{}.json",id));
+        if fs::rename(&path,&claimed).is_err(){continue}
+        let result=if meta.len()>EDITOR_LIMIT as u64{Err("Editor request exceeds size limit".to_string())}else{read_project_bytes(&claimed).and_then(|v|String::from_utf8(v).map_err(|_|"Invalid UTF-8".to_string()))};
+        let _=fs::remove_file(&claimed);
+        match result {Ok(raw)=>return Ok(Some((id.to_string(),raw))),Err(_)=>return Ok(Some((id.to_string(),"{}".into())))}
+    }
+    Ok(None)
+}
+#[tauri::command]
+fn editor_respond(app:tauri::AppHandle,session:String,id:String,response:String)->Result<(),String>{
+    if !editor_uuid(&id)||response.len()>EDITOR_LIMIT{return Err("Invalid editor response".into())}
+    let state=EDITOR_SESSION.lock().map_err(|e|e.to_string())?;
+    if !state.as_ref().map(|s|s.id==session).unwrap_or(false){return Err("Editor API is disabled".into())}
+    let root=editor_root(&app)?;
+    let dir=editor_session_dir(&root,&session)?;
+    write_project_file(&dir.join(format!("response-{}.json",id)),response.as_bytes())
+}
+#[tauri::command]
+fn editor_stop(app:tauri::AppHandle,session:String)->Result<(),String>{
+    let mut state=EDITOR_SESSION.lock().map_err(|e|e.to_string())?;
+    if !state.as_ref().map(|s|s.id==session).unwrap_or(false){return Ok(())}
+    let root=editor_root(&app)?;
+    if editor_marker_matches(&root,&session){let _=fs::remove_file(root.join("session.json"));}
+    *state=None;
+    // Remove only this session\u0027s known generated files. Other sessions and user files are untouched.
+    if let Ok(dir)=editor_session_dir(&root,&session){
+        if let Ok(entries)=fs::read_dir(&dir){for entry in entries.flatten(){let name=entry.file_name();let Some(name)=name.to_str() else{continue};let stem=name.strip_suffix(".json.tmp").or_else(||name.strip_suffix(".json"));if let Some(stem)=stem{if ["request-","claimed-","response-"].iter().any(|p|stem.strip_prefix(p).map(editor_uuid).unwrap_or(false))&&entry.file_type().map(|t|t.is_file()).unwrap_or(false){let _=fs::remove_file(entry.path());}}}}
+        let _=fs::remove_dir(&dir);
+    }
+    Ok(())
+}
+
+
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![publish_palette_sync,list_bridge_clients,read_bridge_sheet,read_bridge_import,save_project,open_project_dialog,accept_open_project,clear_project_file])
+        .invoke_handler(tauri::generate_handler![publish_palette_sync,list_bridge_clients,read_bridge_sheet,read_bridge_import,save_project,open_project_dialog,accept_open_project,clear_project_file,editor_startup_requested,editor_start,editor_poll,editor_respond,editor_stop])
         .run(tauri::generate_context!())
         .expect("error while running Tessera");
 }

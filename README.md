@@ -47,3 +47,21 @@ Bridge 0.5.0 は通常のAseprite選択ツールと連携します。拡張は�
 | Ctrl+Z | 元に戻す |
 | Ctrl+Y / Ctrl+Shift+Z | やり直す |
 | F2 | 選択した素材・ヴァリアントの名前を変更（素材一覧） |
+
+## AIからの操作（CLI / MCP）
+
+Tesseraを起動して上部の **AI ON** を有効にすると、現在のプロジェクトがローカルCLIとMCPに公開されます。AI OFFで接続を停止します。起動時はOFFです。AI制御を明示的に許可して起動する場合は、Tesseraの実行ファイルに --ai を渡せます。外部ネットワークやスクリーン操作は使いません。
+
+- `npm run ai:cli -- status` : 接続確認
+- `npm run ai:cli -- get_state` : 現在のパレット、色、比較・revision
+- `npm run ai:cli -- tools` : すべての操作とJSON引数のスキーマ
+- `npm run ai:mcp` : stdio MCPサーバー（Node.js 20以上）
+
+CLIとMCPの実体は [.agents/skills/tessera](.agents/skills/tessera/SKILL.md) にあります。Codexのスキルとしても配置できます。MCPホストではNodeをコマンドに指定し、`.agents/skills/tessera/scripts/tessera-mcp.mjs` の絶対パスを引数にします。状態取得後のrevisionを変更多段階の競合防止に使用し、パレット変更はUndo/Redoに対応します。テクスチャは明示指定したPNGのみ取り込め、JSON/PNG出力も指定先のみです。既存ファイルの上書きは明示指定が必要です。
+
+MCPの通信は公式の[stdio仕様](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports)に基づき、旧initialize方式と新server/discover方式の両方を扱います。
+
+
+### Standalone AI tools
+
+Download **Tessera-ai-v0.4.0.zip** (or the matching future release asset) from [GitHub Releases](https://github.com/STLN-S1NcLair/Tessera/releases). It includes the Tessera skill, CLI, stdio MCP server, setup guide and MIT license. The same skill and scripts are bundled in the Windows installer under `ai/tessera/`. See [AI setup](.agents/skills/tessera/README.md). Node.js 20+ and a running Tessera 0.4.0+ with AI ON are required. No agent configuration is changed automatically.

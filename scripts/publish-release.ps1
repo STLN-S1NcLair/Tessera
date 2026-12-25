@@ -9,7 +9,7 @@ $PSNativeCommandUseErrorActionPreference = $false
 $assets = @(Get-ChildItem -LiteralPath $AssetDirectory -File)
 $bridgeVersion = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '../aseprite/package.json') -Raw | ConvertFrom-Json).version
 if ($bridgeVersion -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid Bridge version' }
-$expected = @("Tessera_$($Tag.Substring(1))_x64-setup.exe", "Tessera-bridge-v$bridgeVersion.aseprite-extension", 'third-party-licenses.zip', 'SHA256SUMS.txt')
+$expected = @("Tessera_$($Tag.Substring(1))_x64-setup.exe", "Tessera-bridge-v$bridgeVersion.aseprite-extension", "Tessera-ai-$Tag.zip", 'third-party-licenses.zip', 'SHA256SUMS.txt')
 if ($assets.Count -ne $expected.Count -or @($assets | Where-Object { $_.Name -notin $expected -or $_.Length -le 0 }).Count -gt 0) { throw 'Incomplete or unexpected release assets' }
 $assetPaths = @($assets | ForEach-Object FullName)
 $existingJson = gh release view $Tag --repo $Repository --json isDraft,assets 2>$null

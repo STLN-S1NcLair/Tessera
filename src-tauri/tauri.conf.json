@@ -1,6 +1,6 @@
 {
   "productName": "Tessera",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "identifier": "net.st1n.tessera",
   "build": {
     "frontendDist": "../dist",
@@ -37,7 +37,8 @@
     "resources": {
       "../dist/THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md",
       "../dist/licenses/": "licenses/",
-      "../dist-aseprite/Tessera-bridge.aseprite-extension": "extensions/Tessera-bridge.aseprite-extension"
+      "../dist-aseprite/Tessera-bridge.aseprite-extension": "extensions/Tessera-bridge.aseprite-extension",
+      "../.agents/skills/tessera/": "ai/tessera/"
     }
   }
 }

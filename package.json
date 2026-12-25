@@ -1,6 +1,6 @@
 {
   "name": "tessera",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "scripts": {
     "build": "node scripts/build.cjs",
@@ -11,7 +11,10 @@
     "tauri": "tauri",
     "release:windows": "tauri build --bundles nsis --target x86_64-pc-windows-msvc -- --locked",
     "build:bridge": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-aseprite.ps1",
-    "test:browser": "node smoke-test.cjs && node selection-smoke.cjs && node project-save-smoke.cjs"
+    "test:browser": "node smoke-test.cjs && node selection-smoke.cjs && node project-save-smoke.cjs && node editor-api-smoke.cjs",
+    "ai:cli": "node .agents/skills/tessera/scripts/tessera-cli.mjs",
+    "ai:mcp": "node .agents/skills/tessera/scripts/tessera-mcp.mjs",
+    "test:editor": "node editor-api-smoke.cjs"
   },
   "license": "MIT",
   "devDependencies": {

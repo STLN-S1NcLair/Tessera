@@ -3,7 +3,8 @@ $root=(Get-Location).Path
 $d=Join-Path $env:TEMP ('tessera-release-test-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $d | Out-Null
 $bridgeVersion = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '../aseprite/package.json') -Raw | ConvertFrom-Json).version
-@('Tessera_0.3.0_x64-setup.exe',"Tessera-bridge-v$bridgeVersion.aseprite-extension",'third-party-licenses.zip','SHA256SUMS.txt')|ForEach-Object {[IO.File]::WriteAllText((Join-Path $d $_),'fixture')}
+$version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+@("Tessera_${version}_x64-setup.exe","Tessera-ai-v$version.zip","Tessera-bridge-v$bridgeVersion.aseprite-extension",'third-party-licenses.zip','SHA256SUMS.txt')|ForEach-Object {[IO.File]::WriteAllText((Join-Path $d $_),'fixture')}
 $global:tessTestAssets=@(Get-ChildItem $d -File | ForEach-Object { @{name=$_.Name;size=$_.Length;state='uploaded'} })
 function gh {
   $verb=$args[1]
@@ -25,7 +26,7 @@ function gh {
 function Run-Case($name,$exists,$draft,$broken,$fail,$expectedEdit,$expectedError) {
   $global:tessTest=@{exists=$exists;draft=$draft;broken=$broken;fail=$fail;calls=[System.Collections.Generic.List[string]]::new()}
   $thrown=$false;$err=''
-  try{ & (Join-Path $root 'scripts/publish-release.ps1') -Tag v0.3.0 -Repository 'fixture/test' -AssetDirectory $d -NotesFile (Join-Path $root 'RELEASE_NOTES.md') | Out-Null }catch{$thrown=$true;$err=$_.Exception.Message}
+  try{ & (Join-Path $root 'scripts/publish-release.ps1') -Tag "v$version" -Repository 'fixture/test' -AssetDirectory $d -NotesFile (Join-Path $root 'RELEASE_NOTES.md') | Out-Null }catch{$thrown=$true;$err=$_.Exception.Message}
   if($thrown -ne $expectedError -or ('edit' -in $global:tessTest.calls) -ne $expectedEdit){throw "FAIL: $name calls=$($global:tessTest.calls -join ',') error=$err"}
   Write-Output "PASS: $name calls=$($global:tessTest.calls -join ',')"
 }
@@ -40,4 +41,10 @@ Run-Case 'create failure blocks publish' $false $false $false $true $false $true
 $bridgeFixture = Join-Path $d "Tessera-bridge-v$bridgeVersion.aseprite-extension"
 Remove-Item -LiteralPath $bridgeFixture
 Run-Case 'missing Bridge blocks publish' $false $false $false $false $false $true
+$global:LASTEXITCODE=0
+
+# A missing standalone AI bundle must also block publication.
+[IO.File]::WriteAllText($bridgeFixture,'fixture')
+Remove-Item -LiteralPath (Join-Path $d "Tessera-ai-v$version.zip")
+Run-Case 'missing AI bundle blocks publish' $false $false $false $false $false $true
 $global:LASTEXITCODE=0
