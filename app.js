@@ -96,7 +96,7 @@ const uid=()=>globalThis.crypto?.randomUUID?.()||"g"+Date.now().toString(36)+Mat
 const uniform=n=>Array.from({length:n},(_,i)=>({t:n>1?i/(n-1):0,h:null}));
 function makeRamp(name="# new material",base="#76646F"){
   const p=hexLch(base);
-  return {id:uid(),name,mode:"base",blend:"OKLCH",base,shadow:"#27212E",light:"#BBA9AA",darkWidth:.20,lightWidth:.24,nodes:[{l:clamp(p.l-.20),c:p.c*.7,h:p.h},{...p},{l:clamp(p.l+.24),c:p.c*.75,h:p.h}],samples:uniform(7),hueMode:"lightness",huePolicy:"manual",shadowShift:0,highlightShift:0};
+  return {id:uid(),name,mode:"base",blend:"OKLCH",base,shadow:"#27212E",light:"#BBA9AA",darkWidth:.20,lightWidth:.24,nodes:[{l:clamp(p.l-.20),c:p.c*.7,h:p.h},{...p},{l:clamp(p.l+.24),c:p.c*.75,h:p.h}],samples:uniform(7),outlineEnabled:false,outlineHex:null,outlineCount:1,hueMode:"lightness",huePolicy:"manual",shadowShift:0,highlightShift:0};
 }
 function pathNodes(g){
   if(g.mode==="curve")return g.nodes;
@@ -150,8 +150,23 @@ function computeRamp(g,hueOverride=null){
     const mapped=mapGamut({...raw,h:wrapH(h)});
     return {...mapped,t,i,raw:{...raw,h:wrapH(h)},manual:manual!==null&&manual!==undefined}
   }
-  return {nodes,sample,measure,colors:g.samples.map((s,i)=>get(s.t,i,s.h)),get};
+  return {nodes,sample,measure,colors:g.samples.map((s,i)=>{if(HEX.test(s.hex)){const raw=hexLch(s.hex);return {...mapGamut(raw),hex:s.hex.toUpperCase(),raw,t:s.t,i,manual:true}}return get(s.t,i,s.h)}),get};
 }
+function outlineColor(g,r=computeRamp(g)){
+  if(!g.outlineEnabled)return null;
+  if(HEX.test(g.outlineHex))return g.outlineHex.toUpperCase();
+  const dark=r.colors.reduce((a,b)=>a.l<=b.l?a:b);
+  return mapGamut({l:dark.l*.62,c:dark.c*.8,h:dark.h}).hex;
+}
+function outlineCount(g){return Number.isFinite(g.outlineCount)?clamp(Math.round(g.outlineCount),1,8):1}
+function outlineColors(g,r=computeRamp(g)){
+  const first=outlineColor(g,r);if(!first)return [];
+  const n=outlineCount(g);if(g.outlineExact?.length===n&&g.outlineExact.every(h=>HEX.test(h)))return g.outlineExact.slice();if(n===1)return [first];
+  const dark=r.colors.reduce((a,b)=>a.l<=b.l?a:b),start=hexLch(first);
+  const end={l:HEX.test(g.outlineHex)&&start.l>=dark.l*.90?Math.min(1,start.l+.08):dark.l*.90,c:dark.c*.95,h:dark.h};
+  return Array.from({length:n},(_,i)=>{if(i===0)return first;const t=i/(n-1);return mapGamut({l:lerp(start.l,end.l,t),c:lerp(start.c,end.c,t),h:wrapH(start.h+deltaH(start.h,end.h)*t)}).hex});
+}
+function paletteHexes(g,r=computeRamp(g)){return [...outlineColors(g,r),...r.colors.map(c=>c.hex)]}
 function groupFromColors(name,colors){
   const c=colors.length===1?[colors[0],colors[0]]:colors.slice();
   const sorted=c.map(h=>({h,p:hexLch(h)})).sort((a,b)=>a.p.l-b.p.l);
@@ -198,18 +213,329 @@ function adjustGroup(g,vals){
   const result=JSON.parse(JSON.stringify(g));result.mode="curve";result.nodes=nodes.map(change);
   result.samples=g.samples.map(s=>({t:s.t,h:s.h===null||s.h===undefined?null:wrapH(s.h+shift)}));
   for(const key of ["base","shadow","light"])if(HEX.test(g[key]))result[key]=mapGamut(change(hexLch(g[key]))).hex;
+  if(HEX.test(g.outlineHex))result.outlineHex=mapGamut(change(hexLch(g.outlineHex))).hex;
+  if(Array.isArray(g.outlineExact))result.outlineExact=g.outlineExact.map(h=>mapGamut(change(hexLch(h))).hex);
   if(g.huePolicy!=="manual")result.legacyBaseHue=wrapH((Number.isFinite(g.legacyBaseHue)?g.legacyBaseHue:hexLch(g.base).h)+shift);
   return {group:result,dl,cm,contrast:k,autoContrast,autoChroma,desiredContrast,desiredChroma};
 }
 function transformed(g,vals){return computeRamp(adjustGroup(g,vals).group).colors.map(c=>c.hex)}
-const DEFAULT_GROUPS=[
-  makeRamp("緋檀","#3A292D"),
-  makeRamp("宵紫石","#50485F"),
-  makeRamp("錬晶石","#515847"),
-  makeRamp("玄武岩系石材","#454C55"),
-];
-let groups=DEFAULT_GROUPS,activeId=groups[0].id,selectedSample=3,selectedControl=-1,adjustSession=null;
-let collapsedParents=new Set(),comparisonOrders=new Map(),comparisonScroll=new Map(),comparisonMode="family",fixedComparisonOrder=null,source=null,sourcePalette=[],sourceMap=null,sourceVersion=0,assetsVersion=0,lastComputed=null;
+// Generic starter palettes; existing saved projects are loaded unchanged.
+// User-authored demonstration project (palette curves and texture).
+const DEMO_PROJECT={
+  "format": "Tessera",
+  "version": 1,
+  "groups": [
+    {
+      "id": "d282d49f-11f0-48a9-9b46-e3129ac412f1",
+      "name": "Deep Sky",
+      "mode": "curve",
+      "blend": "OKLCH",
+      "base": "#687F91",
+      "shadow": "#374651",
+      "light": "#B4C9D9",
+      "darkWidth": 0.2,
+      "lightWidth": 0.24,
+      "nodes": [
+        {
+          "l": 0.18068398897773572,
+          "c": 0.06892060147495452,
+          "h": 266.518060692031
+        },
+        {
+          "l": 0.5561171876320727,
+          "c": 0.0983430705871085,
+          "h": 220.60692031004612
+        },
+        {
+          "l": 0.8850269639747773,
+          "c": 0.16290904447211318,
+          "h": 178.19747707583974
+        }
+      ],
+      "samples": [
+        {
+          "t": 0,
+          "h": null
+        },
+        {
+          "t": 0.16666666666666666,
+          "h": null
+        },
+        {
+          "t": 0.3333333333333333,
+          "h": null
+        },
+        {
+          "t": 0.5,
+          "h": null
+        },
+        {
+          "t": 0.6666666666666666,
+          "h": null
+        },
+        {
+          "t": 0.8333333333333334,
+          "h": null
+        },
+        {
+          "t": 1,
+          "h": null
+        }
+      ],
+      "outlineEnabled": false,
+      "outlineHex": null,
+      "outlineCount": 1,
+      "hueMode": "lightness",
+      "huePolicy": "manual",
+      "shadowShift": 0,
+      "highlightShift": 0
+    },
+    {
+      "id": "809da250-6dff-4eae-af70-66ea7ee86c46",
+      "name": "Berry",
+      "mode": "curve",
+      "blend": "OKLCH",
+      "base": "#827A70",
+      "shadow": "#48423C",
+      "light": "#CBC4BB",
+      "darkWidth": 0.2,
+      "lightWidth": 0.24,
+      "nodes": [
+        {
+          "l": 0.3299917163964634,
+          "c": 0.11959263161255307,
+          "h": 13.617711130249745
+        },
+        {
+          "l": 0.5442158470407249,
+          "c": 0.15718800881141656,
+          "h": 23.733725112721004
+        },
+        {
+          "l": 0.7465386370936385,
+          "c": 0.13185199374261725,
+          "h": 34.23881655605652
+        }
+      ],
+      "samples": [
+        {
+          "t": 0,
+          "h": null
+        },
+        {
+          "t": 0.16666666666666666,
+          "h": null
+        },
+        {
+          "t": 0.3333333333333333,
+          "h": null
+        },
+        {
+          "t": 0.5,
+          "h": null
+        },
+        {
+          "t": 0.6666666666666666,
+          "h": null
+        },
+        {
+          "t": 0.8333333333333334,
+          "h": null
+        },
+        {
+          "t": 1,
+          "h": null
+        }
+      ],
+      "outlineEnabled": false,
+      "outlineHex": null,
+      "outlineCount": 1,
+      "hueMode": "lightness",
+      "huePolicy": "manual",
+      "shadowShift": 0,
+      "highlightShift": 0
+    },
+    {
+      "id": "80548704-9c0f-4979-963d-50d0930a95cc",
+      "name": "Forest",
+      "mode": "curve",
+      "blend": "OKLCH",
+      "base": "#668268",
+      "shadow": "#354736",
+      "light": "#B2CBB4",
+      "darkWidth": 0.2,
+      "lightWidth": 0.24,
+      "nodes": [
+        {
+          "l": 0.2109783104829848,
+          "c": 0.04113271398014238,
+          "h": 71.97933025989158
+        },
+        {
+          "l": 0.47821750376143224,
+          "c": 0.07259841011397375,
+          "h": 112.83246365064088
+        },
+        {
+          "l": 0.690277754298176,
+          "c": 0.11714075918654024,
+          "h": 135.00987891990474
+        }
+      ],
+      "samples": [
+        {
+          "t": 0,
+          "h": null
+        },
+        {
+          "t": 0.16666666666666666,
+          "h": null
+        },
+        {
+          "t": 0.3333333333333333,
+          "h": null
+        },
+        {
+          "t": 0.5,
+          "h": null
+        },
+        {
+          "t": 0.6666666666666666,
+          "h": null
+        },
+        {
+          "t": 0.8333333333333334,
+          "h": null
+        },
+        {
+          "t": 1,
+          "h": null
+        }
+      ],
+      "outlineEnabled": false,
+      "outlineHex": null,
+      "outlineCount": 1,
+      "hueMode": "lightness",
+      "huePolicy": "manual",
+      "shadowShift": 0,
+      "highlightShift": 0
+    },
+    {
+      "id": "8d76692a-23ca-476e-bf3d-179429c2d061",
+      "name": "Sand",
+      "mode": "curve",
+      "blend": "OKLCH",
+      "base": "#AE9269",
+      "shadow": "#6C593E",
+      "light": "#F8DFBC",
+      "darkWidth": 0.2,
+      "lightWidth": 0.24,
+      "nodes": [
+        {
+          "l": 0.32350007607391,
+          "c": 0.054209366918877504,
+          "h": 50.19099245149198
+        },
+        {
+          "l": 0.6827041739218637,
+          "c": 0.06646872904894167,
+          "h": 70.03394295557018
+        },
+        {
+          "l": 0.877453383598465,
+          "c": 0.06892060147495452,
+          "h": 99.21475252039113
+        }
+      ],
+      "samples": [
+        {
+          "t": 0,
+          "h": null
+        },
+        {
+          "t": 0.16666666666666666,
+          "h": null
+        },
+        {
+          "t": 0.3333333333333333,
+          "h": null
+        },
+        {
+          "t": 0.5,
+          "h": null
+        },
+        {
+          "t": 0.6666666666666666,
+          "h": null
+        },
+        {
+          "t": 0.8333333333333334,
+          "h": null
+        },
+        {
+          "t": 1,
+          "h": null
+        }
+      ],
+      "outlineEnabled": false,
+      "outlineHex": null,
+      "outlineCount": 1,
+      "hueMode": "lightness",
+      "huePolicy": "manual",
+      "shadowShift": 0,
+      "highlightShift": 0
+    }
+  ],
+  "activeId": "d282d49f-11f0-48a9-9b46-e3129ac412f1",
+  "collapsedParents": [],
+  "comparisonOrder": {
+    "d282d49f-11f0-48a9-9b46-e3129ac412f1": [
+      "source",
+      "palette:d282d49f-11f0-48a9-9b46-e3129ac412f1"
+    ],
+    "809da250-6dff-4eae-af70-66ea7ee86c46": [
+      "source",
+      "palette:809da250-6dff-4eae-af70-66ea7ee86c46"
+    ],
+    "80548704-9c0f-4979-963d-50d0930a95cc": [
+      "source",
+      "palette:80548704-9c0f-4979-963d-50d0930a95cc"
+    ],
+    "8d76692a-23ca-476e-bf3d-179429c2d061": [
+      "source",
+      "palette:8d76692a-23ca-476e-bf3d-179429c2d061"
+    ]
+  },
+  "comparisonMode": "fixed",
+  "fixedComparisonOrder": [
+    "source",
+    "palette:d282d49f-11f0-48a9-9b46-e3129ac412f1",
+    "palette:809da250-6dff-4eae-af70-66ea7ee86c46",
+    "palette:8d76692a-23ca-476e-bf3d-179429c2d061",
+    "palette:80548704-9c0f-4979-963d-50d0930a95cc"
+  ],
+  "source": {
+    "name": "mystwood_planks.png",
+    "width": 16,
+    "height": 16,
+    "palette": [
+      "#34202C",
+      "#3B242E",
+      "#4C2D38",
+      "#503138",
+      "#59383B",
+      "#603C3F",
+      "#664240"
+    ],
+    "outlines": [],
+    "png": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABl0lEQVR4AXTTwU9TQRDH8XGtVJCmvmhMD8QbNz14a6KJ/4AHr978v70ZYwiQFPKg8EKh7GfLQC80+XVmfrO73e+81/Jr/nVNv799X2+L9/PLvPXk2ctc78fn+bpE/YxHo/odsbPz4jFO9l7F2zfj0JNnL/Pd8ctYXC2jXA23cXY5xLBaxfHiOk7Phxb/n2zyrPWsE6m/vG0/Vk76ZdDf075Fp6qP+ougrP8tLlpfJP6wuotyOOvi4/tJk5zUB91+vX4J9UbThzXT6lEXnw7eRXF1XFE/OEmNsdvda2jpmUddVg8eNR9SwYLJLPrlTeNX812Tbx5kg1rUr2OLghMT7pyDnI9RT+4wfkrNrzOYNhac2FP4DmdYn/rba+CNRyUKJoyEMZW1echznZq8Og5pB2AmbOTZYxb5ZNhmRGoHUvlzdB44k01MPozZM58Uj/QLVs882XFuNI3ZZD+e6/HtLfi887jItVxXJO8Dn6zlmdOH7nX77xQ8uEV8NnvWnjMUG/Qo57I9m4IFN5kHyXMzbrV1PNykpnsAAAD//412JLwAAAAGSURBVAMAuuqXiL27hykAAAAASUVORK5CYII="
+  }
+};
+const makeDefaultGroups=()=>JSON.parse(JSON.stringify(DEMO_PROJECT.groups));
+const DEFAULT_GROUPS=makeDefaultGroups();
+let groups=DEFAULT_GROUPS,activeId=DEMO_PROJECT.activeId,selectedSample=3,selectedControl=-1,adjustSession=null;
+let collapsedParents=new Set(),comparisonOrders=new Map(),comparisonScroll=new Map(),comparisonMode="family",fixedComparisonOrder=null,source=null,sourcePalette=[],sourceOutlineColors=new Set(),sourceRoleVersion=0,sourceMap=null,sourceVersion=0,assetsVersion=0,lastComputed=null;
+let projectClosed=false;
 const $=x=>document.getElementById(x);
 const active=()=>groups.find(x=>x.id===activeId)||groups[0];
 const adjustLocked=(g=active())=>adjustSession?.base.id===g.id;
@@ -241,7 +567,6 @@ function fixedOrder(){
  const valid=new Set([sourceKey,...groups.map(g=>paletteKey(g.id))]);
  if(!fixedComparisonOrder)fixedComparisonOrder=familyOrder().slice();
  fixedComparisonOrder=[...new Set(fixedComparisonOrder.filter(k=>valid.has(k)))];
- if(!fixedComparisonOrder.includes(sourceKey))fixedComparisonOrder.unshift(sourceKey);
  return fixedComparisonOrder;
 }
 function currentComparisonOrder(){return comparisonMode==="fixed"?fixedOrder():familyOrder()}
@@ -261,7 +586,7 @@ function changeComparisonMode(mode){
 }
 function toggleComparisonTarget(id,checked){
  if(comparisonMode==="family"){fixedComparisonOrder=familyOrder().slice();comparisonMode="fixed"}
- const key=paletteKey(id),order=fixedOrder().filter(k=>k!==key);
+ const key=id===sourceKey?sourceKey:paletteKey(id),order=fixedOrder().filter(k=>k!==key);
  if(checked)order.push(key);
  fixedComparisonOrder=order;refreshCompareTargets(id);persist();invalidate(false,true);
 }
@@ -271,9 +596,10 @@ const roomForGroup=()=>{if(groups.length>=512){setStatus("素材とヴァリア�
 const setStatus=s=>{const el=$("status");el.textContent=s;el.classList.toggle("notice-error",/失敗|できません|してください|ありません|正しくありません|までです|error|invalid|failed/i.test(s))};
 const getNum=(id,def=0)=>{const n=Number($(id).value);return Number.isFinite(n)?n:def};
 function loadLocal(){
-  try{let o=JSON.parse(localStorage.getItem("tessera.v1")||"null");if(o){groups=migrateCandidates(validateGroups(o.groups),o.candidates);activeId=groups.some(g=>g.id===o.activeId)?o.activeId:groups[0].id;collapsedParents=new Set(Array.isArray(o.collapsedParents)?o.collapsedParents:[]);if(active().parentId)collapsedParents.delete(active().parentId);readComparisonOrder(o.comparisonOrder,o.comparisonMode,o.fixedComparisonOrder)}}catch(e){console.debug(e)}
+  try{let o=JSON.parse(localStorage.getItem("tessera.v1")||"null");if(o){groups=migrateCandidates(validateGroups(o.groups),o.candidates);activeId=groups.some(g=>g.id===o.activeId)?o.activeId:groups[0].id;collapsedParents=new Set(Array.isArray(o.collapsedParents)?o.collapsedParents:[]);if(active().parentId)collapsedParents.delete(active().parentId);readComparisonOrder(o.comparisonOrder,o.comparisonMode,o.fixedComparisonOrder);return true}}catch(e){console.debug(e)}
+  return false
 }
-function persist(){try{localStorage.setItem("tessera.v1",JSON.stringify({groups:committedGroups(),activeId,collapsedParents:[...collapsedParents],comparisonOrder:saveComparisonOrder(),comparisonMode,fixedComparisonOrder:savedFixedOrder()}))}catch(e){}}
+function persist(){if(projectClosed)return;try{localStorage.setItem("tessera.v1",JSON.stringify({groups:committedGroups(),activeId,collapsedParents:[...collapsedParents],comparisonOrder:saveComparisonOrder(),comparisonMode,fixedComparisonOrder:savedFixedOrder()}))}catch(e){}}
 function validateGroups(raw){
   if(!Array.isArray(raw)||!raw.length||raw.length>512)throw Error("素材行が正しくありません");
   const ids=new Set();
@@ -283,6 +609,7 @@ function validateGroups(raw){
     if(typeof o.parentId==="string")g.parentId=o.parentId;if(o.legacyOrphan===true)g.legacyOrphan=true;
     if(["base","anchors","curve"].includes(o.mode))g.mode=o.mode;
     if(["OKLCH","RGB","HSV"].includes(o.blend))g.blend=o.blend;
+    g.outlineEnabled=o.outlineEnabled===true;g.outlineHex=HEX.test(o.outlineHex)?o.outlineHex.toUpperCase():null;g.outlineCount=outlineCount(o);
     if(HEX.test(o.shadow))g.shadow=o.shadow;if(HEX.test(o.light))g.light=o.light;
     const num=(v,d,a,b)=>typeof v==="number"&&Number.isFinite(v)?clamp(v,a,b):d;
     g.darkWidth=num(o.darkWidth,.2,0,1);g.lightWidth=num(o.lightWidth,.24,0,1);
@@ -291,7 +618,9 @@ function validateGroups(raw){
     if(typeof o.legacyBaseHue==="number"&&Number.isFinite(o.legacyBaseHue))g.legacyBaseHue=wrapH(o.legacyBaseHue);
     g.shadowShift=num(o.shadowShift,-12,-360,360);g.highlightShift=num(o.highlightShift,10,-360,360);
     if(Array.isArray(o.nodes)&&o.nodes.length>=2&&o.nodes.length<=64)g.nodes=o.nodes.map(p=>({l:num(p.l,.5,0,1),c:num(p.c,.03,0,.4),h:num(p.h,0,0,360)}));
-    if(Array.isArray(o.samples)&&o.samples.length>=1&&o.samples.length<=32)g.samples=o.samples.map(s=>({t:num(s.t,0,0,1),h:typeof s.h==="number"&&Number.isFinite(s.h)?wrapH(s.h):null})).sort((a,b)=>a.t-b.t);
+    if(Array.isArray(o.outlineExact)&&o.outlineExact.length===g.outlineCount&&o.outlineExact.every(h=>HEX.test(h)))g.outlineExact=o.outlineExact.map(h=>h.toUpperCase());
+    if(Array.isArray(o.samples)&&o.samples.length>=1&&o.samples.length<=32)g.samples=o.samples.map(s=>({t:num(s.t,0,0,1),h:typeof s.h==="number"&&Number.isFinite(s.h)?wrapH(s.h):null,...(HEX.test(s.hex)?{hex:s.hex.toUpperCase()}:{})})).sort((a,b)=>a.t-b.t);
+    if(g.mode!=="curve"){g.nodes=pathNodes(g).map(n=>({...n}));g.mode="curve"}
     return g;
   });
   // Accept only a single parent/child level. Malformed relationships are retained as independent recovered palettes.
@@ -302,55 +631,66 @@ function validateGroups(raw){
 let raf=0,fullRender=true,previewDirty=true,previewTimer=0;
 function invalidate(full=true,previews=true){fullRender=fullRender||full;previewDirty=previewDirty||previews;if(!raf)raf=requestAnimationFrame(render)}
 function render(){
-  raf=0;const g=active();if(!g)return;selectedSample=clamp(selectedSample,0,g.samples.length-1);if(selectedControl>=pathNodes(g).length)selectedControl=-1;
+  raf=0;if(projectClosed)return;const g=active();if(!g)return;selectedSample=clamp(selectedSample,0,g.samples.length-1);if(selectedControl>=pathNodes(g).length)selectedControl=-1;
   lastComputed=computeRamp(g);
   if(fullRender){renderGroups();renderForm(g);refreshCompareTargets();fullRender=false;}
   renderAdjustmentLock(g);
   renderGraph(g,lastComputed);renderHue(g,lastComputed);renderSampleBar(g,lastComputed);renderRamp(g,lastComputed);renderSelected(g,lastComputed);
-  if(previewDirty){previewDirty=false;
-    const run=()=>{previewTimer=0;renderPreviews()};
-    if(adjustSession){if(!previewTimer)previewTimer=setTimeout(run,33)}
-    else{clearTimeout(previewTimer);previewTimer=setTimeout(run,75)}
-  }
-  historyObserve();persist();
+  if(previewDirty){previewDirty=false;renderPreviews()}
+  historyObserve();persist();liveSyncDirty=true;
+}
+let renamingGroupId=null,lastNameClick=null;
+function beginGroupRename(id){
+ const g=groups.find(g=>g.id===id);if(!g||adjustLocked(g)||projectClosed)return;
+ if(activeId!==id)chooseGroup(id);renamingGroupId=id;lastNameClick=null;invalidate(true,false);
 }
 function renderGroups(){
   const root=$("groups"),scroll=root.scrollTop,focused=document.activeElement?.closest(".group-row")?.dataset.groupId;
+  if(renamingGroupId&&!groups.some(g=>g.id===renamingGroupId))renamingGroupId=null;
+  if(renamingGroupId&&root.querySelector(".group-rename-input"))return;
   root.replaceChildren();
   function renderRow(g,children=[]){
-    const e=document.createElement("div");e.className="group-row"+(g.id===activeId?" active":"")+(g.parentId?" variant-row":"");e.dataset.groupId=g.id;e.title="クリックで編集・比較欄にドラッグして追加";e.tabIndex=0;e.setAttribute("role","button");e.setAttribute("aria-pressed",g.id===activeId);
+    const e=document.createElement("div");e.className="group-row"+(g.id===activeId?" active":"")+(g.parentId?" variant-row":"");e.dataset.groupId=g.id;e.title="F2 または名前をゆっくり2回クリックで名前変更・比較欄にドラッグして追加";e.tabIndex=0;e.setAttribute("role","button");e.setAttribute("aria-pressed",g.id===activeId);
     const name=document.createElement("div");name.className="group-name";
     if(children.length){const toggle=document.createElement("button");toggle.type="button";toggle.className="group-expander";const collapsed=collapsedParents.has(g.id);toggle.setAttribute("aria-expanded",String(!collapsed));toggle.setAttribute("aria-label",g.name+" のヴァリアント "+(collapsed?"展開":"折りたたむ"));toggle.addEventListener("click",ev=>{ev.stopPropagation();if(collapsedParents.has(g.id))collapsedParents.delete(g.id);else{collapsedParents.add(g.id);if(active().parentId===g.id)chooseGroup(g.id)}invalidate(true,false)});toggle.addEventListener("keydown",ev=>ev.stopPropagation());name.append(toggle)}
     else{const space=document.createElement("span");space.className="group-expander-space";name.append(space)}
     const text=document.createElement("span");text.className="group-name-text";text.textContent=g.name||"Untitled";text.title=g.name;name.append(text);
+    if(renamingGroupId===g.id){
+     const input=document.createElement("input");input.type="text";input.className="group-rename-input";input.maxLength=64;input.value=g.name;input.setAttribute("aria-label",g.parentId?"ヴァリアント名":"素材名");text.replaceWith(input);
+     let done=false;const finish=(commit,focusRow=false)=>{if(done)return;done=true;renamingGroupId=null;lastNameClick=null;if(commit){const value=input.value.trim().slice(0,64);if(value&&value!==g.name)g.name=value}if(focusRow)e.focus({preventScroll:true});invalidate()};
+     input.addEventListener("click",ev=>ev.stopPropagation());input.addEventListener("contextmenu",ev=>ev.stopPropagation());input.addEventListener("keydown",ev=>{ev.stopPropagation();if(ev.isComposing)return;if(ev.key==="Enter"||ev.key==="Escape"){ev.preventDefault();finish(ev.key==="Enter",true)}});input.addEventListener("blur",()=>finish(true));
+    }
     if(g.legacyOrphan){const badge=document.createElement("span");badge.className="legacy-orphan";badge.textContent="旧";badge.title="旧比較候補：所属不明のため独立素材として保存";name.append(badge)}
-    const n=document.createElement("div");n.className="group-count";n.textContent=g.samples.length+" 色";
+    const n=document.createElement("div");n.className="group-count";n.textContent=(g.samples.length+(g.outlineEnabled?outlineCount(g):0))+" 色";
     if(children.length)n.title=children.length+" ヴァリアント";
-    const strip=document.createElement("div");strip.className="ramp-mini";for(const c of computeRamp(g).colors){const sw=document.createElement("i");sw.style.background=c.hex;strip.append(sw)}
-    e.append(name,n,strip);e.addEventListener("contextmenu",ev=>{ev.preventDefault();openCompareTargets(ev.clientX,ev.clientY,g.id)});e.onclick=()=>chooseGroup(g.id);e.onkeydown=ev=>{if(ev.target!==e)return;if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();chooseGroup(g.id)}};root.append(e);
+    const strip=document.createElement("div");strip.className="ramp-mini";for(const [i,h] of paletteHexes(g).entries()){const sw=document.createElement("i");sw.style.background=h;sw.title=h;if(g.outlineEnabled&&i===outlineCount(g)-1)sw.className="outline-chip";strip.append(sw)}
+    e.append(name,n,strip);e.addEventListener("contextmenu",ev=>{ev.preventDefault();openCompareTargets(ev.clientX,ev.clientY,g.id)});e.onclick=ev=>{if(ev.target.closest("input"))return;const onName=!!ev.target.closest(".group-name-text"),now=performance.now();if(onName&&lastNameClick?.id===g.id&&now-lastNameClick.time<=1400){beginGroupRename(g.id);return}lastNameClick=onName?{id:g.id,time:now}:null;if(activeId!==g.id)chooseGroup(g.id);else e.focus({preventScroll:true})};e.onkeydown=ev=>{if(ev.target!==e)return;if(ev.key==="F2"){ev.preventDefault();beginGroupRename(g.id)}else if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();chooseGroup(g.id)}};root.append(e);
   }
   for(const g of rootRows()){const children=childrenOf(g.id);renderRow(g,children);if(!collapsedParents.has(g.id))for(const c of children)renderRow(c)}
   root.scrollTop=scroll;
-  if(focused){const next=[...root.querySelectorAll(".group-row")].find(e=>e.dataset.groupId===focused);next?.focus({preventScroll:true})}
+  const renameInput=root.querySelector(".group-rename-input");if(renameInput){renameInput.focus({preventScroll:true});renameInput.select();renameInput.closest(".group-row").scrollIntoView({block:"nearest"})}else if(focused){const next=[...root.querySelectorAll(".group-row")].find(e=>e.dataset.groupId===focused);next?.focus({preventScroll:true})}
   $("removeGroup").disabled=groups.length<=1;
   $("removeGroup").title=childrenOf(activeId).length?"素材を削除（ヴァリアントは独立素材として残す）":"選択した素材・ヴァリアントを削除";
 }
 function chooseGroup(id){closeDetail();activeId=id;const g=active();if(g.parentId)collapsedParents.delete(g.parentId);hoveredControl=-1;selectedSample=Math.floor(g.samples.length/2);selectedControl=-1;invalidate()}
 function setVal(id,value){if(document.activeElement!==$(id))$(id).value=value;const range=numericRanges.get(id);if(range){range.value=value;range.disabled=$(id).disabled||$(id).readOnly}}
 function renderForm(g){
-  $("groupNameLabel").textContent=g.parentId?"ヴァリアント名":"素材名";$("groupName").setAttribute("aria-label",g.parentId?"ヴァリアント名":"素材名");setVal("groupName",g.name);setVal("count",g.samples.length);setVal("blend",g.blend);setVal("baseColor",g.base);setVal("baseHex",g.base);
+  setVal("count",g.samples.length);setVal("blend",g.blend);const basis=mapGamut(pathNodes(g)[Math.floor(pathNodes(g).length/2)]).hex;setVal("baseColor",basis);setVal("baseHex",basis);
   setVal("darkWidth",g.darkWidth);setVal("lightWidth",g.lightWidth);setVal("shadowColor",g.shadow);setVal("shadowHex",g.shadow);
   setVal("lightColor",g.light);setVal("lightHex",g.light);
   setVal("hueMode",g.hueMode);
+  $("outlineEnabled").checked=g.outlineEnabled===true;$("outlineField").hidden=!g.outlineEnabled;const countField=$("outlineCount").closest(".numeric-range");if(countField)countField.hidden=!g.outlineEnabled;setVal("outlineCount",g.outlineEnabled?outlineCount(g):0);
+  const oc=outlineColor(g,lastComputed)||"#000000";setVal("outlineColor",oc);setVal("outlineHex",oc);
   for(const mode of ["base","anchors","curve"]){document.querySelectorAll("."+mode+"Only").forEach(el=>el.classList.toggle("hide",g.mode!==mode))}
   for(const btn of $("modes").querySelectorAll("button"))btn.classList.toggle("active",g.mode===btn.dataset.mode)
 }
 function renderAdjustmentLock(g){
- const locked=adjustLocked(g),ids=["groupName","count","blend","baseColor","baseHex","shadowColor","shadowHex","lightColor","lightHex","darkWidth","lightWidth","hueMode","saveCandidate","uniformSamples","arcSamples","duplicateGroup"];
+ const locked=adjustLocked(g),ids=["count","blend","baseColor","baseHex","shadowColor","shadowHex","lightColor","lightHex","darkWidth","lightWidth","hueMode","saveCandidate","uniformSamples","arcSamples","duplicateGroup"];
  for(const id of ids){const el=$(id);if(!el)continue;el.disabled=locked;const range=numericRanges.get(id);if(range)range.disabled=locked;}
  for(const b of $("modes").querySelectorAll("button"))b.disabled=locked;
+ $("outlineEnabled").disabled=locked;for(const id of ["outlineColor","outlineHex"])$(id).disabled=locked||!g.outlineEnabled;$("outlineCount").disabled=locked;const outlineRange=numericRanges.get("outlineCount");if(outlineRange)outlineRange.disabled=locked||!g.outlineEnabled;$("resetOutline").disabled=locked||!g.outlineEnabled||!g.outlineHex;
  $("removeGroup").disabled=groups.length<=1||locked||!!(adjustSession&&adjustSession.base.parentId===g.id);
- $("openProject").disabled=!!adjustSession;
+ $("openProject").disabled=!!adjustSession;$("closeProject").disabled=!!adjustSession;
  $("adjustTargetHint").hidden=!locked;
 }
 function detailValue(g,r){
@@ -368,6 +708,7 @@ function renderSelected(g,r){
 }
 function renderRamp(g,r){
   const t=$("ramp");t.replaceChildren();
+  const outlines=outlineColors(g,r);outlines.forEach((hex,i)=>{const sw=document.createElement(i===0?"button":"span");sw.className="outline-swatch"+(i===outlines.length-1?" outline-end":"");sw.style.background=hex;sw.style.color=hexLch(hex).l>.6?"#17202a":"#e8edf3";sw.title="輪郭色 "+(i+1)+" "+hex;sw.setAttribute("aria-label",sw.title);sw.textContent=outlines.length===1?"O":"O"+(i+1);if(i===0){sw.type="button";sw.disabled=adjustLocked(g);sw.onclick=()=>{$("outlineColor").scrollIntoView({block:"nearest"});$("outlineColor").click()}}t.append(sw)});
   for(const c of r.colors){
     const b=document.createElement("button");b.className="color-tile"+(!controlChosen(g)&&c.i===selectedSample?" selected":"");b.type="button";b.title="採用色 "+(c.i+1)+"（右クリックで詳細）";b.setAttribute("aria-label",b.title);b.setAttribute("aria-pressed",!controlChosen(g)&&c.i===selectedSample);
     const fill=document.createElement("span");fill.className="fill";fill.style.background=c.hex;
@@ -380,7 +721,7 @@ function renderRamp(g,r){
     t.append(b)
   }
   const bad=r.colors.filter(x=>x.mapped).length;
-  $("rampLabel").textContent=r.colors.length+" 色"+(bad?" · 色域調整 "+bad+" 色":"");
+  $("rampLabel").textContent=(r.colors.length+outlines.length)+" 色"+(bad?" · 色域調整 "+bad+" 色":"");
 }
 function chartFont(size,weight="normal"){return weight+" "+size+"px "+(getComputedStyle(document.documentElement).getPropertyValue("--font-family").trim()||"monospace")}
 function canvasContext(el){
@@ -733,20 +1074,57 @@ function recolor(data,pal,sourcePal=sourcePalette,mapped=sourceMap){
   for(let n=0,i=0;n<mapped.length;n++,i+=4){let idx=mapped[n];if(idx<0)continue;let q=sourcePal.length===1?Math.floor(pal.length/2):Math.round(idx*(pal.length-1)/(sourcePal.length-1));out.set(rgb[q],i)}
   return new ImageData(out,data.width,data.height)
 }
+// Tint the inner one-pixel silhouette while preserving image dimensions and alpha.
+function applyItemOutline(data,hexes,mapped=null,sourceCount=0){
+  const colors=(Array.isArray(hexes)?hexes:[hexes]).filter(h=>HEX.test(h));if(!colors.length)return data;
+  const bytes=data.data,w=data.width,h=data.height;let transparent=false;
+  for(let i=3;i<bytes.length;i+=4)if(bytes[i]===0){transparent=true;break}
+  if(!transparent)return data;
+  const out=new Uint8ClampedArray(bytes),rgb=colors.map(hex=>hexRgb(hex).map(v=>Math.round(v*255)));
+  const empty=(x,y)=>x<0||y<0||x>=w||y>=h||bytes[4*(y*w+x)+3]===0;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=4*(y*w+x);if(bytes[i+3]&&(empty(x-1,y)||empty(x+1,y)||empty(x,y-1)||empty(x,y+1))){const rank=mapped&&sourceCount>1?clamp(mapped[i/4]/(sourceCount-1)):0;out.set(rgb[Math.round(rank*(rgb.length-1))],i)}}
+  return new ImageData(out,w,h);
+}
+function buildSourcePaletteMap(sourcePal,main,outlines,marked){
+ const groups=[[],[]],map=Array(sourcePal.length).fill(null),selected=marked instanceof Set?marked:new Set(marked||[]);
+ sourcePal.forEach((h,i)=>groups[selected.has(h.toUpperCase())?1:0].push(i));
+ for(let kind=0;kind<2;kind++){const ids=groups[kind],target=kind?outlines:main;if(!target.length)continue;
+  ids.forEach((id,i)=>{const j=ids.length===1?Math.round((target.length-1)/2):Math.round(i*(target.length-1)/(ids.length-1));map[id]=target[j]});
+ }
+ return map;
+}
+function recolorSourceRoles(data,main,outlines,sourcePal,mapped,marked){
+ if(!sourcePal.length||!mapped)return data;
+ const colors=buildSourcePaletteMap(sourcePal,main,outlines,marked).map(h=>h?hexRgb(h).map(v=>Math.round(v*255)):null);
+ const out=new Uint8ClampedArray(data.data);
+ for(let n=0,i=0;n<mapped.length;n++,i+=4){const k=mapped[n];if(k>=0&&colors[k]&&out[i+3])out.set(colors[k],i)}
+ return new ImageData(out,data.width,data.height);
+}
+function recolorGroup(data,g,r=computeRamp(g),sourcePal=sourcePalette,mapped=sourceMap){return recolorSourceRoles(data,r.colors.map(c=>c.hex),outlineColors(g,r),sourcePal,mapped,sourceOutlineColors)}
+function toggleSourceOutline(h){
+ h=h.toUpperCase();if(sourceOutlineColors.has(h))sourceOutlineColors.delete(h);else sourceOutlineColors.add(h);
+ sourceRoleVersion++;for(const b of document.querySelectorAll("#previews .source-outline-swatch"))b.setAttribute("aria-pressed",String(sourceOutlineColors.has(b.dataset.sourceColor.toUpperCase())));renderSourceSwatches();invalidate(false,true)
+}
+function sourceOutlineSwatch(h){
+ const b=document.createElement("button");b.type="button";b.className="source-outline-swatch";b.style.background=h;
+ b.dataset.sourceColor=h;b.setAttribute("aria-pressed",String(sourceOutlineColors.has(h.toUpperCase())));b.title=h+" / 輪郭色を切替";b.setAttribute("aria-label",h+" 輪郭色");b.onclick=e=>{e.stopPropagation();toggleSourceOutline(h)};return b;
+}
+function renderSourceSwatches(){ $("sourcePalette").replaceChildren(...sourcePalette.map(sourceOutlineSwatch)) }
+
 function refreshSource(){
   if(!source)return;
   const n=clamp(Math.floor(getNum("extractCount",7)),2,32);$("extractCount").value=n;
-  sourcePalette=extractColors(source.data,n);sourceMap=indexMap(source.data,sourcePalette);sourceVersion++;assetsVersion++;
-  $("sourcePalette").replaceChildren(...sourcePalette.map(h=>{const el=document.createElement("span");el.style.background=h;el.title=h;return el}));
+  sourcePalette=extractColors(source.data,n);sourceOutlineColors=new Set([...sourceOutlineColors].filter(h=>sourcePalette.includes(h)));sourceMap=indexMap(source.data,sourcePalette);sourceVersion++;assetsVersion++;
+  renderSourceSwatches();
   $("sourceHint").textContent=sourcePalette.length?sourcePalette.length+" 色を抽出。候補画像は暗→明の順位で置換。":"不透明な色がありません。";
   invalidate(false)
 }
 function canvasFromData(data){let c=document.createElement("canvas");c.width=data.width;c.height=data.height;c.getContext("2d").putImageData(data,0,0);return c}
-function setSource(data,name,pal=null){
-  source={data,name};sourceVersion++;assetsVersion++;
+function setSource(data,name,pal=null,outlines=[]){
+  source={data,name};sourceOutlineColors=new Set((Array.isArray(outlines)?outlines:[]).filter(h=>HEX.test(h)).map(h=>h.toUpperCase()));sourceVersion++;assetsVersion++;
   $("imageInfo").textContent=name+" · "+data.width+"×"+data.height+" px";
-  if(pal&&pal.length){sourcePalette=pal;sourceMap=indexMap(source.data,pal);$("sourcePalette").replaceChildren(...pal.map(h=>{let e=document.createElement("span");e.style.background=h;e.title=h;return e}));$("sourceHint").textContent=pal.length+" 色を復元。"}
-  else refreshSource();
+  if(pal&&pal.length){sourcePalette=pal;sourceMap=indexMap(source.data,pal);sourceOutlineColors=new Set([...sourceOutlineColors].filter(h=>sourcePalette.includes(h)));renderSourceSwatches();$("sourceHint").textContent=pal.length+" 色を復元。"}
+  else{const exact=imageColors(data);if(exact.length<=32&&exact.length>0){sourcePalette=exact.sort((a,b)=>a.lab[0]-b.lab[0]).map(p=>p.hex);sourceMap=indexMap(source.data,sourcePalette);$("extractCount").value=Math.max(2,sourcePalette.length);renderSourceSwatches();$("sourceHint").textContent=sourcePalette.length+" 色"}else refreshSource()}
   invalidate(false)
 }
 async function readImageFile(file){
@@ -757,15 +1135,9 @@ async function readImageFile(file){
     setSource(ctx.getImageData(0,0,c.width,c.height),file.name);setStatus("画像を読み込みました")
   }finally{bmp.close()}
 }
-function demoTexture(){
-  const cols=["#201719","#302125","#3A292D","#493337","#583E45","#65454D","#76565D"].map(h=>hexRgb(h).map(v=>Math.round(v*255)));
-  let d=new ImageData(16,16);
-  const pattern=[3,11,6,13];
-  for(let y=0;y<16;y++)for(let x=0;x<16;x++){
-    let v=2+((x*17+y*11)%7<2?1:0);if(y%4===0||x===pattern[y>>2])v=0;else if(y%4===1||x===pattern[y>>2]+1)v=5;else if((x*13+y*7)%9===0)v=6;else if((x*3+y*7)%5===0)v=1;
-    let n=(y*16+x)*4;d.data.set([...cols[v],255],n)
-  }
-  setSource(d,"緋檀サンプル")
+async function demoTexture(){
+ const spec=DEMO_PROJECT.source,img=new Image(),version=sourceVersion;img.src=spec.png;
+ try{await img.decode();if(projectClosed||version!==sourceVersion)return;const c=document.createElement("canvas");c.width=spec.width;c.height=spec.height;const ctx=c.getContext("2d");ctx.drawImage(img,0,0);setSource(ctx.getImageData(0,0,c.width,c.height),spec.name,spec.palette.slice(),spec.outlines.slice())}catch(e){setStatus("デモ画像の読み込みに失敗: "+e.message)}
 }
 function addVariant(snapshot=active(),label=null){
   if(!roomForGroup())return false;
@@ -779,8 +1151,8 @@ function safeName(s){return String(s).trim().replace(/[<>:"/\\|?*\x00-\x1f]/g,"_
 function download(blob,name){
   const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500)
 }
-function effectiveZoom(){const raw=$("zoom").value;if(raw!=="fit")return Number(raw)||8;if(!source)return 8;const root=$("previews"),n=clamp(currentComparisonMembers().length+1,2,Math.max(2,Math.floor(root.clientWidth/220))),width=Math.min(400,Math.floor((root.clientWidth-(n-1)*12)/n)-28),height=Math.min(330,root.clientHeight-78);return Math.max(1,Math.min(64,Math.floor(width/source.data.width),Math.floor(height/source.data.height)))}
-let previewDrag=null,lastPreviewKey="",lastPreviewFamily=null,previewFocusKey=null,previewRevealKey=null;
+function effectiveZoom(){const raw=$("zoom").value;if(raw!=="fit")return Number(raw)||8;if(!source)return 8;const root=$("previews"),n=clamp(currentComparisonOrder().length,1,Math.max(1,Math.floor(root.clientWidth/220))),width=Math.min(400,Math.floor((root.clientWidth-(n-1)*12)/n)-28),height=Math.min(330,root.clientHeight-78);return Math.max(1,Math.min(64,Math.floor(width/source.data.width),Math.floor(height/source.data.height)))}
+let previewDrag=null,lastPreviewKey="",lastPreviewLayoutKey="",lastPreviewFamily=null,previewFocusKey=null,previewRevealKey=null;
 function reorderPreview(key,beforeKey){
  const order=currentComparisonOrder(),next=order.filter(k=>k!==key);
  if(!order.includes(key))return;
@@ -810,13 +1182,13 @@ function setupPaletteDnd(){
  function end(commit,e){
    const d=drag;if(!d)return;drag=null;
    const drop=d.active&&commit?target(e.clientX,e.clientY):null;
-   if(d.active){suppressClick=true;setTimeout(()=>suppressClick=false,0);d.ghost.remove();d.row.classList.remove("palette-dragging");}
+   if(d.active){lastNameClick=null;suppressClick=true;setTimeout(()=>suppressClick=false,0);d.ghost.remove();d.row.classList.remove("palette-dragging");}
    pane.classList.remove("palette-drop-target");for(const c of previews.querySelectorAll(".palette-insert-before"))c.classList.remove("palette-insert-before");
    if(list.hasPointerCapture(d.pointer))list.releasePointerCapture(d.pointer);
    if(drop?.inside)addPaletteComparison(d.id,drop.before);
  }
  list.addEventListener("pointerdown",e=>{
-   const row=e.target.closest(".group-row");if(e.button!==0||!row||e.target.closest("button")||drag)return;
+   const row=e.target.closest(".group-row");if(e.button!==0||!row||e.target.closest("button,input")||drag)return;
    drag={id:row.dataset.groupId,row,pointer:e.pointerId,x:e.clientX,y:e.clientY,active:false,ghost:null};
  });
  document.addEventListener("pointermove",e=>{
@@ -916,34 +1288,53 @@ function iconify(button,name,label){
  button.classList.add("tabler-button");button.setAttribute("aria-label",label);if(!button.title)button.title=label;
  const glyph=document.createElement("span");glyph.className="tabler-glyph";glyph.setAttribute("aria-hidden","true");glyph.style.maskImage='url("assets/tabler-icons/'+name+'.svg")';button.replaceChildren(glyph);
 }
-function setupTablerIcons(){for(const [id,name,label] of [["undoEdit","arrow-back-up","元に戻す (Ctrl+Z)"],["redoEdit","arrow-forward-up","やり直す (Ctrl+Y)"],["saveProject","device-floppy","プロジェクト保存"],["openProject","folder-open","プロジェクトを開く"],["exportAll","file-export","全パレット GPL出力"],["addGroup","plus","素材を追加"],["duplicateGroup","copy","複製"],["removeGroup","trash","削除"],["exportGroup","file-export","選択パレット GPL出力"],["importPalette","file-import","GPL読み込み"],["openImage","photo","画像を開く"],["demoImage","photo-scan","デモテクスチャ"],["compareTargetButton","list-check","比較対象"],["exportLive","file-type-png","現在画像 PNG出力"],["copyRamp","clipboard-copy","HEX一覧をコピー"],["copyHex","copy","HEXをコピー"],["closeAdjust","x","色調整を閉じて取消"]])iconify($(id),name,label)}
+function setupTablerIcons(){for(const [id,name,label] of [["paletteBoardButton","palette","パレット一覧"],["exportPaletteBoard","file-type-png","パレット画像をPNG出力"],["closePaletteBoard","x","パレット一覧を閉じる"],["resetOutline","refresh","輪郭色を自動生成に戻す"],["closeProject","x","プロジェクトを閉じる"],["undoEdit","arrow-back-up","元に戻す (Ctrl+Z)"],["redoEdit","arrow-forward-up","やり直す (Ctrl+Y)"],["saveProject","device-floppy","プロジェクト保存"],["openProject","folder-open","プロジェクトを開く"],["exportAll","file-export","全パレット GPL出力"],["addGroup","plus","素材を追加"],["duplicateGroup","copy","複製"],["removeGroup","trash","削除"],["exportGroup","file-export","選択パレット GPL出力"],["importPalette","file-import","GPL読み込み"],["openImage","photo","画像を開く"],["demoImage","photo-scan","デモテクスチャ"],["compareTargetButton","list-check","比較対象"],["exportLive","file-type-png","現在画像 PNG出力"],["copyRamp","clipboard-copy","HEX一覧をコピー"],["copyHex","copy","HEXをコピー"],["closeAdjust","x","色調整を閉じて取消"]])iconify($(id),name,label)}
 function previewCard(root,title,colors,data,opts={}){
   const card=document.createElement("article"),key=opts.id?paletteKey(opts.id):sourceKey,zoom=effectiveZoom();
   card.className="preview-card"+(opts.current?" current-preview":"");card.dataset.preview=opts.id||"source";card.dataset.cardKey=key;
-  card.dataset.current=opts.current?"true":"false";card.style.width=Math.max(220,Math.min(420,(data?.width||0)*zoom+24))+"px";
+  card.dataset.current=opts.current?"true":"false";card._previewData=data;card.style.width=Math.max(220,Math.min(420,(data?.width||0)*zoom+24))+"px";
   const header=document.createElement("div");header.className="preview-card-head";const label=document.createElement("span");label.textContent=title;label.title=label.textContent;header.append(label);
   if(opts.id){card.classList.add("editable-preview");card.setAttribute("aria-label",title);card.setAttribute("aria-current",opts.current?"true":"false");card.addEventListener("click",e=>{if(e.target.closest("button")||e.target.closest(".preview-card-head")||previewDrag||card.dataset.current==="true")return;previewFocusKey=key;chooseGroup(opts.id)})}
-  if(data){const exp=document.createElement("button");iconify(exp,"file-type-png",title+" PNG出力");exp.onclick=()=>exportPng(data,title);header.append(exp)}
+  if(data){const exp=document.createElement("button");iconify(exp,"file-type-png",title+" PNG出力");exp.onclick=()=>exportPng(card._previewData,title);header.append(exp)}
+  const close=document.createElement("button");close.type="button";close.className="close-preview";iconify(close,"x",title+" を閉じる");close.onclick=()=>{toggleComparisonTarget(opts.id||sourceKey,false);lastPreviewKey="";previewFocusKey=null;$("compareTargetButton").focus({preventScroll:true})};header.append(close);
   header.tabIndex=0;header.setAttribute("aria-label",title+(opts.id?"。クリックで編集、":"。")+"ドラッグまたは左右矢印で並べ替え");header.title=opts.id?"クリックで編集・ドラッグで並べ替え":"ドラッグで並べ替え";card.append(header);
   const vp=document.createElement("div");vp.className="preview-viewport";
   if(data){const cvs=canvasFromData(data);cvs.style.width=data.width*zoom+"px";cvs.style.height=data.height*zoom+"px";vp.append(cvs)}
   else{const empty=document.createElement("p");empty.className="empty-text";empty.textContent="画像を読み込むと比較できます";vp.append(empty)}
   card.append(vp);
-  const ramp=document.createElement("div");ramp.className="candidate-ramp";for(const h of colors||[]){const sw=document.createElement("i");sw.style.background=h;sw.title=h;ramp.append(sw)}card.append(ramp);root.append(card);
+  const ramp=document.createElement("div");ramp.className="candidate-ramp";for(const [i,h] of (colors||[]).entries()){const sw=opts.id?document.createElement("i"):sourceOutlineSwatch(h);sw.style.background=h;if(opts.id)sw.title=h;if(opts.outlineCount&&i===opts.outlineCount-1)sw.className="outline-chip";ramp.append(sw)}if(!opts.id&&colors.length){const role=document.createElement("small");role.className="source-outline-label";role.textContent="輪郭色を指定";ramp.append(role)}card.append(ramp);root.append(card);return card;
+}
+function previewImageFor(c){return source?(window.liveComparisonPreview?.(c.colors,c.outlines)??recolorSourceRoles(source.data,c.colors,c.outlines,sourcePalette,sourceMap,sourceOutlineColors)):null}
+function previewColorSignature(c){return JSON.stringify([c.colors,c.outlines,sourceRoleVersion])}
+function refreshPreviewCard(card,c,current){
+ card.dataset.current=current?"true":"false";card.classList.toggle("current-preview",current);card.setAttribute("aria-current",String(current));
+ const sig=previewColorSignature(c);if(card._colorSignature===sig)return;
+ card._colorSignature=sig;const data=previewImageFor(c);card._previewData=data;
+ const canvas=card.querySelector("canvas");if(data&&canvas){canvas.getContext("2d").putImageData(data,0,0)}
+ const row=card.querySelector(".candidate-ramp"),colors=[...c.outlines,...c.colors];
+ if(row.children.length!==colors.length){row.replaceChildren(...colors.map(()=>document.createElement("i")))}
+ colors.forEach((h,i)=>{const sw=row.children[i];sw.style.background=h;sw.title=h;sw.classList.toggle("outline-chip",c.outlines.length>0&&i===c.outlines.length-1)})
 }
 function renderPreviews(){
   if(previewDrag)return;
-  const g=active(),scope=currentComparisonScope(),root=$("previews"),order=currentComparisonOrder(),family=currentComparisonMembers().map(v=>({id:v.id,name:fullName(v),colors:computeRamp(v).colors.map(c=>c.hex)})),byKey=new Map(family.map(v=>[paletteKey(v.id),v]));
-  const key=JSON.stringify([sourceVersion,assetsVersion,g.id,scope,family,order,effectiveZoom()]);
+  const g=active(),scope=currentComparisonScope(),root=$("previews"),order=currentComparisonOrder(),family=currentComparisonMembers().map(v=>{const r=computeRamp(v);return {id:v.id,name:fullName(v),colors:r.colors.map(c=>c.hex),outlines:outlineColors(v,r)}}),byKey=new Map(family.map(v=>[paletteKey(v.id),v]));
+  const key=JSON.stringify([sourceVersion,sourceRoleVersion,assetsVersion,g.id,scope,family,order,effectiveZoom()]);
   if(key===lastPreviewKey)return;lastPreviewKey=key;
+  const layoutKey=JSON.stringify([sourceVersion,assetsVersion,scope,family.map(v=>[v.id,v.name]),order,effectiveZoom()]);
+  const cards=[...root.querySelectorAll(".preview-card")],visibleOrder=order.filter(k=>k===sourceKey||byKey.has(k));
+  if(layoutKey===lastPreviewLayoutKey&&cards.length===visibleOrder.length&&cards.every((c,i)=>c.dataset.cardKey===visibleOrder[i])&&!previewRevealKey&&!previewFocusKey){
+    for(const card of cards){const c=byKey.get(card.dataset.cardKey);if(c)refreshPreviewCard(card,c,c.id===g.id)}return;
+  }
+  lastPreviewLayoutKey=layoutKey;
   if(lastPreviewFamily)comparisonScroll.set(lastPreviewFamily,root.scrollLeft);
   const scrollLeft=comparisonScroll.get(scope)||0,oldVp=root.querySelector(".preview-viewport"),xy=oldVp?[oldVp.scrollLeft,oldVp.scrollTop]:[0,0];
   lastPreviewFamily=scope;
   root.replaceChildren();
   for(const k of order){
     if(k===sourceKey)previewCard(root,"元画像",sourcePalette,source?.data||null,{});
-    else{const c=byKey.get(k);if(c)previewCard(root,c.name,c.colors,source?recolor(source.data,c.colors):null,{id:c.id,current:c.id===g.id})}
+    else{const c=byKey.get(k);if(c){const card=previewCard(root,c.name,[...c.outlines,...c.colors],previewImageFor(c),{id:c.id,current:c.id===g.id,outlineCount:c.outlines.length});card._colorSignature=previewColorSignature(c)}}
   }
+  if(!order.length){const empty=document.createElement("p");empty.className="empty-text";empty.textContent="比較対象を追加";root.append(empty)}
   root.scrollLeft=scrollLeft;
   if(previewRevealKey){const c=[...root.querySelectorAll(".preview-card")].find(e=>e.dataset.cardKey===previewRevealKey);if(c){const r=root.getBoundingClientRect(),b=c.getBoundingClientRect();if(b.right>r.right)root.scrollLeft+=b.right-r.right+8;else if(b.left<r.left)root.scrollLeft-=r.left-b.left+8}previewRevealKey=null;}
   let sync=false;root.querySelectorAll(".preview-viewport").forEach(vp=>{
@@ -954,11 +1345,12 @@ function renderPreviews(){
 function refreshCompareTargets(focusId=null){
  const menu=$("compareTargetMenu"),button=$("compareTargetButton");if(!menu||!button)return;
  const order=currentComparisonOrder(),checked=new Set(order);
- button.title=(order.length-1)+"件 · "+(comparisonMode==="fixed"?"固定比較":"選択素材の家族");
+ button.title=(order.filter(k=>k!==sourceKey).length)+"件 · "+(comparisonMode==="fixed"?"固定比較":"選択素材の家族");
  for(const b of menu.querySelectorAll("[data-compare-mode]")){const active=b.dataset.compareMode===comparisonMode;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active))}
  if(menu.hidden)return;
  const list=$("compareTargetsList"),scroll=list.scrollTop,focus=focusId||document.activeElement?.dataset.compareTarget;
  list.replaceChildren();
+ const original=document.createElement("label");original.className="compare-target-row";const originalCheck=document.createElement("input");originalCheck.type="checkbox";originalCheck.checked=checked.has(sourceKey);originalCheck.dataset.compareTarget=sourceKey;originalCheck.setAttribute("aria-label","元画像");originalCheck.addEventListener("change",()=>toggleComparisonTarget(sourceKey,originalCheck.checked));const originalName=document.createElement("span");originalName.textContent="元画像";original.append(originalCheck,originalName);list.append(original);
  for(const g of orderedRows()){
    const label=document.createElement("label");label.className="compare-target-row"+(g.parentId?" variant":"");
    const check=document.createElement("input");check.type="checkbox";check.checked=checked.has(paletteKey(g.id));check.dataset.compareTarget=g.id;check.setAttribute("aria-label",fullName(g));
@@ -989,7 +1381,7 @@ function setupCompareTargets(){
 /* Interaction wiring */
 function change(id,fn){$(id).addEventListener("change",fn)}
 function click(id,fn){$(id).addEventListener("click",fn)}
-click("addGroup",()=>{if(!roomForGroup())return;const g=makeRamp("新しい素材","#867884");groups.push(g);chooseGroup(g.id);$("groupName").focus();$("groupName").select()});
+click("addGroup",()=>{if(!roomForGroup())return;const g=makeRamp("新しい素材","#867884");ensureCurve(g);groups.push(g);chooseGroup(g.id);beginGroupRename(g.id)});
 click("duplicateGroup",()=>{if(!roomForGroup())return;let g=structuredClone(active());g.id=uid();g.name+=" コピー";groups.push(g);chooseGroup(g.id)});
 click("removeGroup",()=>{
  if(groups.length<=1)return;
@@ -1000,17 +1392,31 @@ click("removeGroup",()=>{
  chooseGroup(parent&&groups.some(p=>p.id===parent)?parent:child[0]?.id||rootRows()[0]?.id||groups[0].id);
  if(child.length)setStatus("素材を削除しました。ヴァリアント "+child.length+" 件は独立素材として保持しました");
 });
-change("groupName",()=>{active().name=$("groupName").value.trim().slice(0,64)||"Untitled";invalidate()});
+
 $("modes").addEventListener("click",ev=>{if(!ev.target.dataset.mode)return;const g=active();if(ev.target.dataset.mode==="curve")ensureCurve(g);else {g.mode=ev.target.dataset.mode;if(g.mode==="anchors")g.huePolicy="manual"}selectedControl=-1;invalidate()});
 change("blend",()=>{active().blend=$("blend").value;invalidate()});
 change("chromaView",()=>{const mode=$("chromaView").value;if(mode==="fit"){const r=computeRamp(active()),max=Math.max(.025,...r.nodes.map(n=>n.c),...r.colors.map(c=>c.raw.c),...r.measure.list.map(v=>v.p.c));chromaViewMax=clamp(Math.ceil(max*1.25/.025)*.025,.05,.4)}else chromaViewMax=Number(mode);invalidate(false,false)});
 change("count",()=>{let g=active(),n=clamp(Math.floor(getNum("count",7)),2,32),old=g.samples;g.samples=Array.from({length:n},(_,i)=>{let t=i/(n-1),j=old.findIndex(s=>Math.abs(s.t-t)<1e-6);return {t,h:j>=0?old[j].h:null}});selectedSample=clamp(selectedSample,0,n-1);$("count").value=n;invalidate()});
+function rebaseCurve(g,hex){
+ ensureCurve(g);const old=g.nodes[Math.floor(g.nodes.length/2)],target=hexLch(hex),dh=deltaH(old.h,target.h),copy=g.nodes.map(n=>({...n}));
+ const extent=(key)=>({lo:Math.min(0,...copy.map(n=>n[key]-old[key])),hi:Math.max(0,...copy.map(n=>n[key]-old[key]))});
+ const l=extent("l"),c=extent("c");
+ function scale(v,e,center,max){return v<0?v*Math.min(1,e.lo<0?center/-e.lo:1):v*Math.min(1,e.hi>0?(max-center)/e.hi:1)}
+ g.nodes=copy.map(n=>({l:clamp(target.l+scale(n.l-old.l,l,target.l,1)),c:clamp(target.c+scale(n.c-old.c,c,target.c,.4),0,.4),h:wrapH(n.h+dh)}));
+ g.base=hex;g.huePolicy="manual";delete g.legacyBaseHue;
+ for(const sample of g.samples){if(sample.h!=null)sample.h=wrapH(sample.h+dh)}
+}
 function colorPair(id,key){
   const color=$(id+"Color"),hex=$(id+"Hex");
-  color.addEventListener("input",()=>{active()[key]=color.value.toUpperCase();if(key==="base")delete active().legacyBaseHue;hex.value=active()[key];invalidate()});
-  hex.addEventListener("change",()=>{let v=hex.value.trim();if(!v.startsWith("#"))v="#"+v;if(HEX.test(v)){active()[key]=v.toUpperCase();if(key==="base")delete active().legacyBaseHue;invalidate()}else{hex.value=active()[key];setStatus("6桁のHEXカラーを入力してください")}})
+  color.addEventListener("input",()=>{if(key==="base")rebaseCurve(active(),color.value.toUpperCase());else active()[key]=color.value.toUpperCase();hex.value=active()[key];invalidate()});
+  hex.addEventListener("change",()=>{let v=hex.value.trim();if(!v.startsWith("#"))v="#"+v;if(HEX.test(v)){if(key==="base")rebaseCurve(active(),v.toUpperCase());else active()[key]=v.toUpperCase();invalidate()}else{hex.value=active()[key];setStatus("6桁のHEXカラーを入力してください")}})
 }
 colorPair("base","base");colorPair("shadow","shadow");colorPair("light","light");
+change("outlineEnabled",()=>{active().outlineEnabled=$("outlineEnabled").checked;invalidate()});
+change("outlineCount",()=>{const g=active(),n=clamp(Math.round(getNum("outlineCount",0)),0,8);if(n!==g.outlineCount)delete g.outlineExact;g.outlineEnabled=n>0;g.outlineCount=n;$("outlineCount").value=n;invalidate()});
+$("outlineColor").addEventListener("input",()=>{delete active().outlineExact;active().outlineHex=$("outlineColor").value.toUpperCase();$("outlineHex").value=active().outlineHex;invalidate()});
+change("outlineHex",()=>{let h=$("outlineHex").value.trim();if(!h.startsWith("#"))h="#"+h;if(HEX.test(h)){delete active().outlineExact;active().outlineHex=h.toUpperCase();invalidate()}else $("outlineHex").value=outlineColor(active())||"#000000"});
+click("resetOutline",()=>{delete active().outlineExact;active().outlineHex=null;invalidate()});
 for(let key of ["darkWidth","lightWidth"])change(key,()=>{active()[key]=clamp(getNum(key,.2),0,1);$(key).value=active()[key];invalidate()});
 change("hueMode",()=>{const g=active();g.hueMode=$("hueMode").value;g.huePolicy="manual";invalidate()});
 click("addControl",()=>{let g=active(),r=computeRamp(g),t=(g.samples[selectedSample]?.t??.5);if(t>=1)t=.95;if(t<=0)t=.05;insertControl(t,r.sample(t))});
@@ -1029,13 +1435,82 @@ click("openImage",()=>$("imageInput").click());
 change("imageInput",async()=>{let file=$("imageInput").files[0];if(file){try{await readImageFile(file)}catch(e){setStatus(e.message)}}$("imageInput").value=""});
 click("demoImage",demoTexture);
 click("extractPalette",()=>{if(source)refreshSource();else setStatus("先に画像を開いてください")});
-click("extractToGroup",()=>{if(!roomForGroup())return;if(!sourcePalette.length){setStatus("抽出色がありません");return}let g=groupFromColors(source.name.replace(/\.[^.]+$/,""),sourcePalette);groups.push(g);chooseGroup(g.id);setStatus("抽出パレットを素材行に追加しました")});
+click("extractToGroup",()=>{if(!roomForGroup())return;if(!sourcePalette.length){setStatus("抽出色がありません");return}let regular=sourcePalette.filter(h=>!sourceOutlineColors.has(h)),outlined=sourcePalette.filter(h=>sourceOutlineColors.has(h)).slice(0,8);let g=groupFromColors(source.name.replace(/\.[^.]+$/,""),regular.length?regular:[sourcePalette[Math.floor(sourcePalette.length/2)]]);if(outlined.length){g.outlineEnabled=true;g.outlineCount=outlined.length;g.outlineHex=outlined[0];g.outlineExact=outlined}groups.push(g);chooseGroup(g.id);setStatus("抽出パレットを素材行に追加しました")});
 change("zoom",()=>invalidate(false));
-click("exportLive",()=>{if(!source){setStatus("画像を開いてください");return}exportPng(recolor(source.data,computeRamp(active()).colors.map(c=>c.hex)),fullName(active()))});
+click("exportLive",()=>{if(!source){setStatus("画像を開いてください");return}exportPng(recolorGroup(source.data,active()),fullName(active()))});
 function gpl(rows){
-  return "GIMP Palette\nName: Tessera\nColumns: 8\n#\n"+rows.flatMap(g=>computeRamp(g).colors.map((c,i)=>hexRgb(c.hex).map(v=>String(Math.round(v*255)).padStart(3," ")).join(" ")+"\t"+String(fullName(g)).replace(/[\r\n]/g," ")+" "+(i+1))).join("\n")+"\n"
+  return "GIMP Palette\nName: Tessera\nColumns: 8\n#\n"+rows.flatMap(g=>paletteHexes(g).map((h,i)=>hexRgb(h).map(v=>String(Math.round(v*255)).padStart(3," ")).join(" ")+"\t"+String(fullName(g)).replace(/[\r\n]/g," ")+" "+(i+1))).join("\n")+"\n"
 }
 function exportGpl(gs,name){download(new Blob([gpl(gs)],{type:"text/plain;charset=utf-8"}),safeName(name)+".gpl")}
+function paletteBoardEntries(){return orderedRows().map(g=>{const r=computeRamp(g);return {name:fullName(g),outlines:outlineColors(g,r),colors:r.colors.map(c=>c.hex)}})}
+function boardRows(){const rows=paletteBoardEntries(),n=Math.max(0,...rows.map(r=>r.outlines.length));return rows.map(r=>({name:r.name,colors:[...Array(n-r.outlines.length).fill(null),...r.outlines,...r.colors]}))}
+function diagonalSwatch(entry){
+ const lightFirst=colors=>colors.slice().sort((a,b)=>hexLch(b).l-hexLch(a).l);
+ const body=lightFirst(entry.colors),outline=lightFirst(entry.outlines),hasOutline=outline.length>0;
+ const steps=Math.max(1,body.length,outline.length),size=steps+(hasOutline?3:1),data=new ImageData(size,size);
+ const shade=(colors,i)=>colors[Math.round(i/Math.max(1,steps-1)*(colors.length-1))];
+ const paint=(x,y,n,hex)=>{if(!hex)return;const rgba=[...hexRgb(hex).map(v=>Math.round(v*255)),255];for(let j=y;j<y+n;j++)for(let k=x;k<x+n;k++)data.data.set(rgba,(j*size+k)*4)};
+ if(hasOutline)for(let i=steps-1;i>=0;i--){paint(i,i,3,shade(outline,i));paint(i+1,i+1,3,shade(outline,i))}
+ // Paint from dark (bottom-right) to light (top-left), keeping the bright square in front.
+ for(let i=steps-1;i>=0;i--)paint(i+(hasOutline?1:0),i+(hasOutline?1:0),2,shade(body,i));
+ return data;
+}
+function diagonalBoard(){
+ const entries=paletteBoardEntries(),swatches=entries.map(diagonalSwatch),size=Math.max(1,...swatches.map(d=>d.width)),cols=Math.min(4,Math.max(1,swatches.length)),rows=Math.max(1,Math.ceil(swatches.length/cols)),step=size+1;
+ return {entries,swatches,size,cols,rows,step};
+}
+function renderPaletteBoard(){
+ const root=$("paletteBoardRows"),layout=$("paletteBoardLayout").value;
+ root.classList.toggle("vertical",layout==="vertical");root.classList.toggle("diagonal",layout==="diagonal");root.replaceChildren();
+ if(layout==="diagonal"){
+  const board=diagonalBoard();root.style.setProperty("--diagonal-cols",board.cols);const scale=Math.max(3,Math.min(12,Math.floor(144/board.size)));root.style.setProperty("--diagonal-size",board.size*scale+"px");
+  board.entries.forEach((r,i)=>{const row=document.createElement("div");row.className="palette-board-row";const label=document.createElement("span");label.className="palette-board-name";label.textContent=r.name;label.title=r.name;const stage=document.createElement("div");stage.className="diagonal-swatch-stage";const canvas=canvasFromData(board.swatches[i]);canvas.style.width=board.swatches[i].width*scale+"px";canvas.style.height=board.swatches[i].height*scale+"px";canvas.setAttribute("role","img");canvas.setAttribute("aria-label",r.name+" の斜めパレット");stage.append(canvas);row.append(label,stage);root.append(row)});return;
+ }
+ for(const r of boardRows()){const row=document.createElement("div");row.className="palette-board-row";const label=document.createElement("span");label.className="palette-board-name";label.textContent=r.name;label.title=r.name;row.append(label);const strip=document.createElement("div");strip.className="palette-board-strip";for(const h of r.colors){const sw=document.createElement("span");sw.className="palette-board-cell";if(h){sw.style.background=h;sw.title=h}else sw.classList.add("empty");strip.append(sw)}row.append(strip);root.append(row)}
+}
+function paletteBoardImage(){
+ if($("paletteBoardLayout").value==="diagonal"){const board=diagonalBoard(),w=board.cols*board.step-1,h=board.rows*board.step-1,d=new ImageData(w,h);board.swatches.forEach((s,i)=>{const x=i%board.cols*board.step,y=Math.floor(i/board.cols)*board.step;for(let j=0;j<s.height;j++)d.data.set(s.data.subarray(j*s.width*4,(j+1)*s.width*4),((y+j)*w+x)*4)});return d}
+ const rows=boardRows(),vertical=$("paletteBoardLayout").value==="vertical",steps=Math.max(1,...rows.map(r=>r.colors.length)),count=Math.max(1,rows.length),w=vertical?count:steps,h=vertical?steps:count,d=new ImageData(w,h);rows.forEach((r,row)=>r.colors.forEach((hex,col)=>{const x=vertical?row:col,y=vertical?col:row;if(hex)d.data.set([...hexRgb(hex).map(v=>Math.round(v*255)),255],(y*w+x)*4)}));return d
+}
+function asepriteCatalog(){return {format:"TesseraPaletteCatalog",version:1,palettes:orderedRows().map(g=>{const r=computeRamp(g);return {id:g.id,name:fullName(g),colors:r.colors.map(c=>c.hex),outlines:outlineColors(g,r)}}),...(sourcePalette.length?{source:sourcePalette.slice()}: {})}}
+
+let liveSyncEnabled=false,liveSyncId="",liveSyncBusy=false,liveSyncLast="",liveSyncSent=0,liveSyncDirty=true,liveSyncPath="",liveSyncError="";
+function liveSyncUI(){
+ const native=!!window.__TAURI_INTERNALS__?.invoke;
+ $("liveSync").setAttribute("aria-pressed",String(liveSyncEnabled));
+ $("liveSync").classList.toggle("ui-button-primary",liveSyncEnabled);
+ $("liveSyncState").textContent=!native?"デスクトップ版で利用できます。":liveSyncError?liveSyncError:liveSyncEnabled?"同期ファイルをAsepriteで選択し、領域を登録してください。":"停止中";
+ $("liveSyncPath").value=liveSyncPath;
+ $("toggleLiveSync").textContent=liveSyncEnabled?"停止":"開始";
+ $("toggleLiveSync").disabled=!native||liveSyncBusy||projectClosed;
+ $("copyLiveSyncPath").disabled=!liveSyncPath;
+}
+async function liveSyncPublish(force=false){
+ if(liveSyncBusy||!window.__TAURI_INTERNALS__?.invoke||(!liveSyncEnabled&&!force))return;
+ let catalog=null,signature="";
+ if(liveSyncEnabled&&!projectClosed){
+   if(liveSyncDirty||force||!liveSyncLast){catalog=asepriteCatalog();signature=JSON.stringify(catalog);liveSyncDirty=false}
+   else signature=liveSyncLast;
+   if(!force&&signature===liveSyncLast&&Date.now()-liveSyncSent<2000)return;
+ }
+ liveSyncBusy=true;
+ try{
+   const payload={format:"TesseraLive",version:1,active:liveSyncEnabled&&!projectClosed,session:liveSyncId,timestamp:Math.floor(Date.now()/1000)};
+   if(payload.active)payload.catalog=catalog||JSON.parse(signature);
+   liveSyncPath=await window.__TAURI_INTERNALS__.invoke("publish_palette_sync",{snapshot:JSON.stringify(payload)});
+   liveSyncLast=signature;liveSyncSent=Date.now();
+ }catch(e){liveSyncEnabled=false;liveSyncError="同期失敗: "+e;setStatus("Aseprite LIVE: "+e)}
+ finally{liveSyncBusy=false;liveSyncUI()}
+}
+function stopLiveSync(){if(!liveSyncEnabled)return;liveSyncEnabled=false;liveSyncUI();if(liveSyncBusy){const t=setInterval(()=>{if(!liveSyncBusy){clearInterval(t);if(!liveSyncEnabled)liveSyncPublish(true)}},100)}else liveSyncPublish(true)}
+click("liveSync",()=>window.openManagedSync());
+click("closeLiveSync",()=>$("liveSyncDialog").close());
+click("copyLiveSyncPath",()=>copyText(liveSyncPath));
+click("toggleLiveSync",()=>{if(liveSyncEnabled){stopLiveSync();return}liveSyncError="";liveSyncId=crypto.randomUUID();liveSyncEnabled=true;liveSyncLast="";liveSyncDirty=true;liveSyncUI();liveSyncPublish(true)});
+setInterval(()=>{if(liveSyncEnabled)liveSyncPublish()},250);
+
+click("exportAsepriteCatalog",()=>download(new Blob([JSON.stringify(asepriteCatalog(),null,2)],{type:"application/json"}),"Tessera-aseprite.json"));
+change("paletteBoardLayout",renderPaletteBoard);click("paletteBoardButton",()=>{renderPaletteBoard();$("paletteBoard").showModal()});click("closePaletteBoard",()=>$("paletteBoard").close());click("exportPaletteBoard",()=>exportPng(paletteBoardImage(),"Tessera-palette-sheet"));
 click("exportAll",()=>exportGpl(orderedRows(),"Tessera-palettes"));click("exportGroup",()=>exportGpl([active()],fullName(active())));
 click("importPalette",()=>$("gplInput").click());
 change("gplInput",async()=>{const f=$("gplInput").files[0];if(f){try{
@@ -1046,13 +1521,56 @@ change("gplInput",async()=>{const f=$("gplInput").files[0];if(f){try{
   let n=0;for(let i=0;i<colors.length;i+=32){if(!roomForGroup())break;const g=groupFromColors(f.name.replace(/\.gpl$/i,"")+(colors.length>32?" "+(++n):""),colors.slice(i,i+32));groups.push(g);chooseGroup(g.id)}setStatus("GPLを素材行に追加しました");
 }catch(e){setStatus(e.message)}}$("gplInput").value=""});
 async function copyText(str){try{await navigator.clipboard.writeText(str);setStatus("コピーしました")}catch{const ta=document.createElement("textarea");ta.value=str;ta.style.position="fixed";ta.style.opacity="0";document.body.append(ta);ta.select();let ok=document.execCommand("copy");ta.remove();setStatus(ok?"コピーしました":"コピーできませんでした")}}
-click("copyHex",()=>copyText(detailValue(active(),lastComputed).hex));click("copyRamp",()=>copyText(computeRamp(active()).colors.map(c=>c.hex).join("\n")));
-click("saveProject",()=>{
-  const project={format:"Tessera",version:1,groups:committedGroups(),activeId,collapsedParents:[...collapsedParents],comparisonOrder:saveComparisonOrder(),comparisonMode,fixedComparisonOrder:savedFixedOrder(),source:source?{name:source.name,width:source.data.width,height:source.data.height,palette:sourcePalette,png:canvasFromData(source.data).toDataURL("image/png")}:null};
-  download(new Blob([JSON.stringify(project,null,2)],{type:"application/json"}),"Tessera-project.json");setStatus("プロジェクトを保存しました")
-});
-click("openProject",()=>$("projectInput").click());
+click("copyHex",()=>copyText(detailValue(active(),lastComputed).hex));click("copyRamp",()=>copyText(paletteHexes(active()).join("\n")));
+let projectSaveBusy=false,lastProjectSavePath=null,projectFileBound=false;
+const nativeProjectFiles=()=>!!window.__TAURI_INTERNALS__?.invoke&&navigator.userAgent.includes("Windows");
+function rememberProjectPath(path){lastProjectSavePath=path;projectFileBound=true;try{localStorage.setItem("tessera.savePath",path)}catch{}}
+async function resetProjectBinding(){projectFileBound=false;lastProjectSavePath=null;try{localStorage.removeItem("tessera.savePath")}catch{};if(nativeProjectFiles()){try{await window.__TAURI_INTERNALS__.invoke("clear_project_file")}catch(e){console.debug(e)}}}
+try{lastProjectSavePath=localStorage.getItem("tessera.savePath")||null}catch{}
+async function saveCurrentProject(saveAs=false){
+  if(projectSaveBusy||projectClosed||newProjectBusy)return false;
+  const project={format:"Tessera",version:1,groups:committedGroups(),activeId,collapsedParents:[...collapsedParents],comparisonOrder:saveComparisonOrder(),comparisonMode,fixedComparisonOrder:savedFixedOrder(),source:source?{name:source.name,width:source.data.width,height:source.data.height,palette:sourcePalette,outlines:[...sourceOutlineColors],png:canvasFromData(source.data).toDataURL("image/png")}:null};
+  const snapshot=JSON.stringify(project,null,2);
+  if(!nativeProjectFiles()){download(new Blob([snapshot],{type:"application/json"}),"Tessera-project.json");setStatus("プロジェクトを保存しました");return true}
+  projectSaveBusy=true;for(const id of ["saveProject","saveProjectClose","discardProjectClose","cancelProjectClose"])$(id).disabled=true;
+  try{const path=await window.__TAURI_INTERNALS__.invoke("save_project",{snapshot,forceDialog:saveAs||!projectFileBound,previousPath:lastProjectSavePath});if(!path)return false;rememberProjectPath(path);setStatus("プロジェクトを保存しました");return true}
+  catch(e){setStatus("プロジェクトの保存に失敗: "+e);return false}
+  finally{projectSaveBusy=false;for(const id of ["saveProject","saveProjectClose","discardProjectClose","cancelProjectClose"])$(id).disabled=false}
+}
+click("saveProject",()=>saveCurrentProject(false));
+async function openCurrentProject(){
+ if(projectSaveBusy||newProjectBusy||adjustSession)return;
+ if(!nativeProjectFiles()){$("projectInput").click();return}
+ projectSaveBusy=true;for(const id of ["openProject","welcomeOpen","saveProject","newProject"])$(id).disabled=true;
+ try{const selected=await window.__TAURI_INTERNALS__.invoke("open_project_dialog",{previousPath:lastProjectSavePath});if(!selected)return;const [token,path,contents]=selected;await loadProject(JSON.parse(contents.replace(/^\uFEFF/,"")));projectFileBound=false;await window.__TAURI_INTERNALS__.invoke("accept_open_project",{token});rememberProjectPath(path)}
+ catch(e){setStatus("プロジェクトを開けません: "+(e.message||e))}
+ finally{projectSaveBusy=false;for(const id of ["openProject","welcomeOpen","saveProject","newProject"])$(id).disabled=false}
+}
+click("openProject",openCurrentProject);
+function setProjectClosed(closed){
+ if(closed){stopLiveSync();window.stopManagedSync?.()}$("liveSync").hidden=closed;
+ projectClosed=closed;document.querySelector(".docking-workspace").hidden=closed;$("projectWelcome").hidden=!closed;
+ for(const id of ["undoEdit","redoEdit","saveProject","openProject","closeProject","exportAll"])$(id).hidden=closed;
+ try{localStorage.setItem("tessera.project.closed",closed?"1":"0")}catch{}
+ if(closed){closeDetail();for(const [id,btn] of [["planeMenu","planeMenuButton"],["sampleMenu","sampleMenuButton"],["compareTargetMenu","compareTargetButton"]]){$(id).hidden=true;$(btn).setAttribute("aria-expanded","false")}clearTimeout(previewTimer);previewTimer=0;$("previews").replaceChildren();$("newProject").focus()}
+ else{lastPreviewKey="";invalidate()}
+}
+const closeDialog=$("projectCloseDialog");closeDialog.addEventListener("cancel",e=>{if(projectSaveBusy)e.preventDefault()});
+let pendingProjectAction="close",newProjectBusy=false;
+function requestProjectAction(action){
+ if(projectSaveBusy||newProjectBusy||adjustSession||closeDialog.open)return;
+ if(projectClosed){if(action==="new")startNewProject();return}
+ pendingProjectAction=action;const creating=action==="new";$("projectCloseTitle").textContent=creating?"新規プロジェクトを作成":"プロジェクトを閉じる";$("projectCloseMessage").textContent=creating?"現在のプロジェクトを保存しますか？":"閉じる前に編集内容を保存しますか？";$("discardProjectClose").textContent=creating?"保存せず作成":"保存せず閉じる";$("saveProjectClose").textContent=creating?"保存して作成":"保存して閉じる";closeDialog.showModal();
+}
+click("closeProject",()=>requestProjectAction("close"));
+click("cancelProjectClose",()=>closeDialog.close());
+async function finishProjectClose(save){if(projectSaveBusy||newProjectBusy)return;if(save&&!await saveCurrentProject())return;const action=pendingProjectAction;persist();closeDialog.close();if(action==="new")await startNewProject();else{await resetProjectBinding();setProjectClosed(true)}}
+click("discardProjectClose",()=>finishProjectClose(false));click("saveProjectClose",()=>finishProjectClose(true));
+click("welcomeOpen",openCurrentProject);
+async function startNewProject(){if(newProjectBusy||projectSaveBusy)return;newProjectBusy=true;try{await resetProjectBinding();await loadProject(JSON.parse(JSON.stringify(DEMO_PROJECT)))}catch(e){setStatus("新規プロジェクトの作成に失敗: "+e.message)}finally{newProjectBusy=false}}
+click("newProject",()=>requestProjectAction("new"));
 async function loadProject(o){
+ stopLiveSync();window.stopManagedSync?.();
   if(adjustSession)cancelAdjust();
   if(!o||o.format!=="Tessera"||o.version!==1)throw Error("Tesseraプロジェクト形式ではありません");
   const next=migrateCandidates(validateGroups(o.groups),o.candidates);
@@ -1062,13 +1580,13 @@ async function loadProject(o){
     const img=new Image();img.src=o.source.png;await img.decode();
     if(img.width*img.height>4_194_304||img.width!==o.source.width||img.height!==o.source.height)throw Error("プロジェクト画像サイズが無効です");
     const c=document.createElement("canvas");c.width=img.width;c.height=img.height;const ctx=c.getContext("2d");ctx.drawImage(img,0,0);
-    nextSource={data:ctx.getImageData(0,0,c.width,c.height),name:String(o.source.name||"Image"),pal:Array.isArray(o.source.palette)&&o.source.palette.length<=32&&o.source.palette.every(x=>HEX.test(x))?o.source.palette:null}
+    nextSource={data:ctx.getImageData(0,0,c.width,c.height),name:String(o.source.name||"Image"),pal:Array.isArray(o.source.palette)&&o.source.palette.length<=32&&o.source.palette.every(x=>HEX.test(x))?o.source.palette:null,outlines:o.source.outlines}
   }
   groups=next;activeId=groups.some(g=>g.id===o.activeId)?o.activeId:groups[0].id;collapsedParents=new Set(Array.isArray(o.collapsedParents)?o.collapsedParents:[]);readComparisonOrder(o.comparisonOrder,o.comparisonMode,o.fixedComparisonOrder);lastPreviewFamily=null;lastPreviewKey="";
-  if(nextSource)setSource(nextSource.data,nextSource.name,nextSource.pal);else{source=null;sourcePalette=[];sourceMap=null;$("imageInfo").textContent="";$("sourcePalette").replaceChildren();$("sourceHint").textContent="画像を開いて抽出してください";sourceVersion++}
-  assetsVersion++;chooseGroup(activeId);historyReset();setStatus("プロジェクトを開きました")
+  if(nextSource)setSource(nextSource.data,nextSource.name,nextSource.pal,nextSource.outlines);else{source=null;sourcePalette=[];sourceOutlineColors=new Set();sourceMap=null;$("imageInfo").textContent="";$("sourcePalette").replaceChildren();$("sourceHint").textContent="画像を開いて抽出してください";sourceVersion++}
+  setProjectClosed(false);assetsVersion++;chooseGroup(activeId);historyReset();setStatus("プロジェクトを開きました")
 }
-change("projectInput",async()=>{let f=$("projectInput").files[0];if(f){try{if(f.size>32*1024*1024)throw Error("プロジェクトは32MiBまでです");await loadProject(JSON.parse(await f.text()))}catch(e){setStatus(e.message)}}$("projectInput").value=""});
+change("projectInput",async()=>{let f=$("projectInput").files[0];if(f){try{if(f.size>32*1024*1024)throw Error("プロジェクトは32MiBまでです");await loadProject(JSON.parse(await f.text()));await resetProjectBinding()}catch(e){setStatus(e.message)}}$("projectInput").value=""});
 
 /* Docking layout state, independent left and right row splits. */
 function setupDocking(){
@@ -1078,7 +1596,7 @@ function setupDocking(){
  const defs=[{el:$("splitColumns"),key:"columns",axis:"x",container:app,firstMin:255,lastMin:350},{el:$("splitLeft"),key:"left",axis:"y",container:left,firstMin:105,lastMin:230},{el:$("splitRight"),key:"right",axis:"y",container:right,firstMin:150,lastMin:170}];
  const persistDock=()=>{try{localStorage.setItem("tessera.dock.v1",JSON.stringify(ratios))}catch{}};
  function limits(d){
-   const rect=d.container.getBoundingClientRect(),space=Math.max(0,(d.axis==="x"?rect.width:rect.height)-9);
+   const rect=d.container.getBoundingClientRect(),extra=d.key==="left"?(document.querySelector(".live-pane")?.getBoundingClientRect().height||0)+9:0,space=Math.max(0,(d.axis==="x"?rect.width:rect.height)-9-extra);
    const lo=Math.min(d.firstMin,space*.40),hi=Math.max(lo,space-Math.min(d.lastMin,space*.55));
    return {rect,space,lo,hi};
  }
@@ -1212,6 +1730,7 @@ function setupAdjustMenu(){
 const numericRanges=new Map();
 function setupNumericRanges(){
  for(const input of document.querySelectorAll('input[type="number"]')){
+   if(input.dataset.noSlider!==undefined||input.closest(".retired-generation-controls"))continue;
    if(input.closest(".range-pair")){const wrap=input.closest(".range-pair"),label=document.querySelector('label[for="'+input.id+'"]');if(label&&label.parentElement===wrap.parentElement&&wrap.parentElement.classList.contains("formgrid")){wrap.classList.add("wide-slider-field");wrap.prepend(label)}continue;}
    const range=document.createElement("input"),wrap=document.createElement("span");range.type="range";range.id=input.id+"Slider";wrap.className="numeric-range";
    for(const cls of ["baseOnly","anchorsOnly","curveOnly","hide"])if(input.classList.contains(cls))wrap.classList.add(cls);
@@ -1246,6 +1765,23 @@ function restoreHistory(s){
 }
 function undoEdit(){if(historyDrag||adjustSession)return;historyObserve();if(!historyPast.length)return;historyFuture.push(historySnapshot());restoreHistory(historyPast.pop());setStatus("元に戻しました")}
 function redoEdit(){if(historyDrag||adjustSession)return;historyObserve();if(!historyFuture.length)return;historyPast.push(historySnapshot());restoreHistory(historyFuture.pop());setStatus("やり直しました")}
+function setupProjectShortcuts(){
+ const labels={saveProject:["上書き保存 (Ctrl+S) / 名前を付けて保存 (Ctrl+Shift+S)","Control+S Control+Shift+S"],openProject:["プロジェクトを開く (Ctrl+O)","Control+O"],welcomeOpen:["プロジェクトを開く (Ctrl+O)","Control+O"],newProject:["新規プロジェクト (Ctrl+N)","Control+N"],closeProject:["プロジェクトを閉じる (Ctrl+W)","Control+W"],undoEdit:["元に戻す (Ctrl+Z)","Control+Z"],redoEdit:["やり直す (Ctrl+Y / Ctrl+Shift+Z)","Control+Y Control+Shift+Z"]};
+ for(const [id,[title,keys]] of Object.entries(labels)){$(id).title=title;$(id).setAttribute("aria-keyshortcuts",keys)}
+ document.addEventListener("keydown",e=>{
+  if(e.isComposing||e.altKey||!(e.ctrlKey||e.metaKey))return;
+  const key=e.key.toLowerCase();if(!["s","o","n","w"].includes(key)||(e.shiftKey&&key!=="s"))return;
+  e.preventDefault();
+  if(e.repeat||e.defaultPrevented&&e.cancelBubble||projectSaveBusy||newProjectBusy||adjustSession||historyDrag||document.querySelector("dialog[open]"))return;
+  // Commit an inline name/number edit just as clicking a toolbar button would.
+  if(document.activeElement?.matches("input:not([type=range]),textarea,[contenteditable=true]"))document.activeElement.blur();
+  if(key==="s"){if(!projectClosed)saveCurrentProject(e.shiftKey)}
+  else if(key==="o")$(projectClosed?"welcomeOpen":"openProject").click();
+  else if(key==="n")requestProjectAction("new");
+  else if(!projectClosed)requestProjectAction("close");
+ },true);
+}
+
 function setupHistory(){
  click("undoEdit",undoEdit);click("redoEdit",redoEdit);
  document.addEventListener("pointerdown",e=>{
@@ -1258,7 +1794,7 @@ function setupHistory(){
  document.addEventListener("pointercancel",e=>queueMicrotask(()=>end(e)),true);
  window.addEventListener("blur",()=>end());
  document.addEventListener("keydown",e=>{
-   if(adjustSession)return;
+   if(projectClosed||closeDialog.open||$("paletteBoard").open||adjustSession)return;
    if(e.key==="Escape"&&historyDrag){const drag=historyDrag;graphDrag=null;graph.classList.remove("translating");hueDrag=null;hueStart=null;sampleDrag=null;sampleStart=null;restoreHistory(drag.from);if(graph.hasPointerCapture(drag.pointer))graph.releasePointerCapture(drag.pointer);if(hue.hasPointerCapture(drag.pointer))hue.releasePointerCapture(drag.pointer);if(sampleBar.hasPointerCapture(drag.pointer))sampleBar.releasePointerCapture(drag.pointer);e.preventDefault();return}
    if(e.target.matches("input:not([type=range]),textarea,select,[contenteditable=true]"))return;
    if((e.ctrlKey||e.metaKey)&&!e.altKey){const key=e.key.toLowerCase();if(key==="z"||key==="y"){e.preventDefault();if(key==="y"||e.shiftKey)redoEdit();else undoEdit()} }
@@ -1284,10 +1820,11 @@ function setupChartKeys(){
  });
 }
 
-setupTablerIcons();setupNumericRanges();setupDocking();setupPreviewDnd();setupPaletteDnd();setupCompareTargets();setupPlaneMenu();setupSampleMenu();setupDetailMenu();setupAdjustMenu();setupHistory();setupChartKeys();
+setupTablerIcons();setupNumericRanges();setupDocking();setupPreviewDnd();setupPaletteDnd();setupCompareTargets();setupPlaneMenu();setupSampleMenu();setupDetailMenu();setupAdjustMenu();setupHistory();setupChartKeys();setupProjectShortcuts();
 new ResizeObserver(()=>invalidate(false,false)).observe(graph);
 new ResizeObserver(()=>invalidate(false,false)).observe(sampleBar);
 new ResizeObserver(()=>{if($("zoom").value==="fit")invalidate(false,true)}).observe($("previews"));
-loadLocal();historyReset();demoTexture();invalidate();
+const restoredLocal=loadLocal();if(!restoredLocal){collapsedParents=new Set(DEMO_PROJECT.collapsedParents);readComparisonOrder(DEMO_PROJECT.comparisonOrder,DEMO_PROJECT.comparisonMode,DEMO_PROJECT.fixedComparisonOrder)}
+historyReset();try{projectClosed=localStorage.getItem("tessera.project.closed")==="1"}catch{};setProjectClosed(projectClosed);if(!projectClosed){demoTexture();invalidate()}
 /* Public test surface; all data remains local. */
-window.Tessera={rgbToLab,labToRgb,labToLch,lchToLab,mapGamut,hexRgb,rgbHex,hexLch,wrapH,deltaH,rgbToHsv,hsvToRgb,makeRamp,computeRamp,adjustGroup,extractColors,indexMap,recolor,groupFromColors,measurePath,getState:()=>({groups:structuredClone(groups),activeId,candidates:groups.filter(g=>g.parentId).map(g=>({id:g.id,parentId:g.parentId,name:g.name,colors:computeRamp(g).colors.map(c=>c.hex)})),sourcePalette:sourcePalette.slice(),selectedSample,selectedControl,hoveredControl,comparisonOrder:saveComparisonOrder(),comparisonMode,fixedComparisonOrder:savedFixedOrder(),colors:computeRamp(active()).colors}),loadProject};
+window.Tessera={rgbToLab,labToRgb,labToLch,lchToLab,mapGamut,hexRgb,rgbHex,hexLch,wrapH,deltaH,rgbToHsv,hsvToRgb,makeRamp,computeRamp,adjustGroup,extractColors,indexMap,recolor,applyItemOutline,recolorGroup,outlineColor,outlineColors,paletteHexes,groupFromColors,measurePath,getState:()=>({groups:structuredClone(groups),activeId,candidates:groups.filter(g=>g.parentId).map(g=>({id:g.id,parentId:g.parentId,name:g.name,colors:computeRamp(g).colors.map(c=>c.hex)})),sourcePalette:sourcePalette.slice(),sourceOutlines:[...sourceOutlineColors],selectedSample,selectedControl,hoveredControl,comparisonOrder:saveComparisonOrder(),comparisonMode,fixedComparisonOrder:savedFixedOrder(),colors:computeRamp(active()).colors}),loadProject};

@@ -1,11 +1,11 @@
 {
   "productName": "Tessera",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "identifier": "net.st1n.tessera",
   "build": {
     "frontendDist": "../dist",
-    "beforeBuildCommand": "npm run build && node scripts/collect-licenses.cjs",
-    "beforeDevCommand": "npm run build && node scripts/collect-licenses.cjs"
+    "beforeBuildCommand": "npm run build && npm run build:bridge && node scripts/collect-licenses.cjs",
+    "beforeDevCommand": "npm run build && npm run build:bridge && node scripts/collect-licenses.cjs"
   },
   "app": {
     "windows": [
@@ -36,7 +36,8 @@
     "licenseFile": "../LICENSE",
     "resources": {
       "../dist/THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md",
-      "../dist/licenses/": "licenses/"
+      "../dist/licenses/": "licenses/",
+      "../dist-aseprite/Tessera-bridge.aseprite-extension": "extensions/Tessera-bridge.aseprite-extension"
     }
   }
 }

@@ -8,7 +8,34 @@ const assert=require('node:assert/strict');const path=require('node:path');const
  assert.equal(await page.title(),'Tessera | Palette Studio');
  await page.evaluate(()=>document.fonts.ready);assert(await page.evaluate(async()=>{const family=getComputedStyle(document.documentElement).fontFamily;const regular=await document.fonts.load('400 14px '+family,'日本語ABC');const bold=await document.fonts.load('700 14px '+family,'日本語ABC');return family.includes('UDEV Gothic 35NFLG')&&regular.length>0&&bold.length>0&&[...regular,...bold].every(f=>f.status==='loaded')}));
  assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('.workspace')).backgroundColor),'rgba(0, 0, 0, 0)');assert.equal(await page.locator('#blend').inputValue(),'OKLCH');assert.equal(await page.locator('#ramp .color-tile').count(),7);
- assert.equal(await page.locator('#groups .group-row').count(),4);assert.equal(await page.locator('#previews canvas').count(),2);
+ assert.equal(await page.locator('#groups .group-row').count(),4);assert.equal(await page.locator('#previews canvas').count(),5);
+ // The authored initial project is shown exactly, including comparison order and texture.
+ assert.deepEqual(await page.evaluate(()=>Tessera.getState().groups.map(g=>g.name)),['Deep Sky','Berry','Forest','Sand']);
+ assert(await page.evaluate(()=>JSON.stringify(Tessera.getState().groups)===JSON.stringify(DEMO_PROJECT.groups)&&JSON.stringify(Tessera.getState().sourcePalette)===JSON.stringify(DEMO_PROJECT.source.palette)&&JSON.stringify(Tessera.getState().fixedComparisonOrder)===JSON.stringify(DEMO_PROJECT.fixedComparisonOrder)));
+ // Use deterministic legacy neutral fixtures for the remaining geometry/gesture regression.
+ await page.evaluate(async()=>{const gs=[['Slate','#687F91'],['Warm Gray','#827A70'],['Forest','#668268'],['Sand','#AE9269']].map(([n,h])=>{const g=Tessera.makeRamp(n,h),p=Tessera.hexLch(h);g.shadow=Tessera.mapGamut({...p,l:clamp(p.l-g.darkWidth),c:p.c*.72}).hex;g.light=Tessera.mapGamut({...p,l:clamp(p.l+g.lightWidth),c:p.c*.82}).hex;g.nodes=pathNodes(g).map(n=>({...n}));g.mode='curve';return g});const palette=['#353535','#515151','#686868','#808080','#969696','#ACACAC','#C5C5C5'];const c=document.createElement('canvas');c.width=c.height=16;const ctx=c.getContext('2d');for(let y=0;y<16;y++)for(let x=0;x<16;x++){const row=y%4,cell=(x+((y>>2)%2)*4)%8,grain=(x*17+y*11+x*y*3)%13;const v=row===0||cell===0?0:row===1||cell===1?(grain<3?6:5):row===3||cell===7?1:grain<3?2:grain<6?4:3;ctx.fillStyle=palette[v];ctx.fillRect(x,y,1,1)}await Tessera.loadProject({format:'Tessera',version:1,groups:gs,activeId:gs[0].id,source:{name:'Brick sample',width:16,height:16,palette,png:c.toDataURL('image/png')}})});await page.waitForTimeout(250);assert.equal(await page.locator('#previews canvas').count(),2);
+ // Shared picker opens, cancels and commits without native popup.
+ const initialBase=await page.evaluate(()=>Tessera.getState().groups[0].base);
+ const starterPalette=await page.evaluate(()=>Tessera.getState().sourcePalette);
+ assert.equal(starterPalette.length,7);assert(starterPalette.every(h=>h.slice(1,3)===h.slice(3,5)&&h.slice(3,5)===h.slice(5,7)));
+ const colorField=page.locator('#baseColor'),picker=page.locator('dialog.color-picker');
+ const fieldBox=await colorField.boundingBox();assert.equal(fieldBox.height,32);assert.equal(fieldBox.width,68);
+ assert(await colorField.evaluate(el=>getComputedStyle(el).backgroundImage.includes('palette.svg')));
+ await colorField.click();await picker.waitFor({state:'visible'});
+ assert(await picker.locator('.color-plane').isVisible());
+ await picker.locator('select').selectOption('HEX');await picker.locator('.color-fields input').fill('#7294AF');
+ await picker.locator('.color-cancel').click();await picker.waitFor({state:'detached'});
+ assert.equal(await page.locator('#baseHex').inputValue(),initialBase);
+ await colorField.click();await picker.waitFor({state:'visible'});
+ await picker.locator('select').selectOption('HEX');await picker.locator('.color-fields input').fill('#7294AF');
+ await picker.locator('.color-ok').click();await picker.waitFor({state:'detached'});await page.waitForTimeout(150);
+ assert.equal(await page.locator('#baseHex').inputValue(),'#7294AF');
+ assert.equal(await page.evaluate(()=>Tessera.getState().groups[0].base),'#7294AF');
+ await page.click('#undoEdit');await page.waitForTimeout(150);
+ assert.equal(await page.locator('#baseHex').inputValue(),initialBase);
+ await colorField.click();await picker.waitFor({state:'visible'});await page.keyboard.press('Escape');await picker.waitFor({state:'detached'});
+ await page.screenshot({path:path.join(os.tmpdir(),'tessera-color-field-review.png')});
+
  const chooseHueBasis=async mode=>{await page.click('#planeMenuButton');await page.selectOption('#hueMode',mode);await page.keyboard.press('Escape')};
  assert.equal(await page.locator('#shadowShift,#highlightShift,#saveL,#saveArc').count(),0);assert(!(await page.locator('#detailMenu').isVisible()));assert.equal(await page.locator('.settings-grid #selectedTitle').count(),0);
  // Real splitter operations: independent left/right heights and width, persistence, keyboard.
@@ -23,10 +50,10 @@ const assert=require('node:assert/strict');const path=require('node:path');const
  // Context menu opens on the actual graph and runs the same actions.
  await page.locator('#lcGraph').scrollIntoViewIfNeeded();await page.locator('#lcGraph').click({button:'right',position:{x:75,y:35}});assert(await page.locator('#planeMenu').isVisible());await page.keyboard.press('Escape');assert(!(await page.locator('#planeMenu').isVisible()));await page.locator('#sampleBar').click({button:'right',position:{x:75,y:17}});assert(await page.locator('#sampleMenu').isVisible());await page.click('#uniformSamples');assert(!(await page.locator('#sampleMenu').isVisible()));
  // Edit precise values via slider and numeric box, both synchronize and update generated colors.
- await page.locator('#countSlider').focus();await page.keyboard.press('End');await page.waitForTimeout(100);assert.equal(await page.locator('#count').inputValue(),'32');assert.equal(await page.locator('#ramp .color-tile').count(),32);
- await page.fill('#count','7');await page.locator('#count').press('Tab');await page.waitForTimeout(100);assert.equal(await page.locator('#countSlider').inputValue(),'7');
+ await page.fill("#count","32");await page.locator("#count").press("Tab");await page.waitForTimeout(100);assert.equal(await page.locator('#count').inputValue(),'32');assert.equal(await page.locator('#ramp .color-tile').count(),32);
+ await page.fill('#count','7');await page.locator('#count').press('Tab');await page.waitForTimeout(100);assert.equal(await page.locator("#countSlider").count(),0);
  await page.click('#undoEdit');await page.waitForTimeout(100);assert.equal(await page.locator('#count').inputValue(),'32');await page.click('#redoEdit');await page.waitForTimeout(100);assert.equal(await page.locator('#count').inputValue(),'7');
- await page.locator('#darkWidthSlider').focus();await page.keyboard.press('ArrowRight');await page.waitForTimeout(100);assert.equal(await page.locator('#darkWidth').inputValue(),await page.locator('#darkWidthSlider').inputValue());
+
  // Chroma viewport changes only display, not the palette. Fit is a common integer pixel scale.
  const rawBefore=await page.evaluate(()=>Tessera.getState().colors.map(c=>c.hex).join());
  await page.click('#planeMenuButton');await page.selectOption('#chromaView','0.1');await page.keyboard.press('Escape');await page.waitForTimeout(150);assert.match(await page.locator('#graphHue').textContent(),/C≤0.10/);assert.equal(await page.evaluate(()=>Tessera.getState().colors.map(c=>c.hex).join()),rawBefore);
@@ -56,32 +83,29 @@ const assert=require('node:assert/strict');const path=require('node:path');const
    const raw=t.mapGamut({l:.65,c:.4,h:240});return {roundtrip,raw,delta:t.deltaH(350,10)};
  });assert(math.roundtrip.every(Boolean));assert(math.raw.mapped&&math.raw.c<.4);assert.equal(math.delta,20);
  // Named-row creation, rename, duplicate, delete.
- await page.click('#addGroup');await page.fill('#groupName','Test ramp');await page.locator('#groupName').press('Tab');await page.waitForTimeout(100);
+ await page.click('#addGroup');await page.locator('.group-rename-input').waitFor();await page.fill('.group-rename-input','Test ramp');await page.locator('.group-rename-input').press('Enter');await page.waitForTimeout(100);
  assert.equal(await page.locator('#groups .group-row').count(),5);assert.equal(await page.locator('.group-row.active .group-name').textContent(),'Test ramp');
+ const renameName=page.locator('.group-row.active .group-name-text');const rowBeforeRename=await page.locator('.group-row.active').boundingBox();await renameName.click();await page.waitForTimeout(650);await renameName.click();await page.locator('.group-rename-input').waitFor();assert.equal((await page.locator('.group-row.active').boundingBox()).height,rowBeforeRename.height);await page.fill('.group-rename-input','Unwanted');await page.locator('.group-rename-input').press('Escape');await page.waitForTimeout(100);assert.equal(await renameName.textContent(),'Test ramp');
  await page.click('#duplicateGroup');await page.waitForTimeout(100);assert.equal(await page.locator('#groups .group-row').count(),6);
  await page.click('#removeGroup');await page.waitForTimeout(100);assert.equal(await page.locator('#groups .group-row').count(),5);
  await page.fill('#count','9');await page.locator('#count').press('Tab');await page.waitForTimeout(100);assert.equal(await page.locator('#ramp .color-tile').count(),9);
- // Modes and blend spaces.
- await page.click('[data-mode="anchors"]');await page.fill('#shadowHex','#21253A');await page.locator('#shadowHex').press('Tab');await page.fill('#lightHex','#D6B4C8');await page.locator('#lightHex').press('Tab');await chooseHueBasis('none');
- // All three anchors can be directly dragged, without changing modes.
+ // Curve-only editor with independent numeric settings.
  const getGroup=()=>page.evaluate(()=>{let st=Tessera.getState();return st.groups.find(g=>g.id===st.activeId)});
- await page.locator('#lcGraph').scrollIntoViewIfNeeded();const graphBox=await page.locator('#lcGraph').boundingBox();
+ assert.equal((await getGroup()).mode,"curve");assert.equal(await page.locator('#modes button').count(),0);
+ await chooseHueBasis('none');await page.waitForTimeout(75);
+ const graphBox=await page.locator('#lcGraph').boundingBox();
  const at=p=>({x:graphBox.x+45+p.l*(graphBox.width-61),y:graphBox.y+12+(1-p.c/.4)*(graphBox.height-44)});
- for(const key of ['shadow','base','light']){
-   const g=await getGroup(),p=await page.evaluate(h=>Tessera.hexLch(h),g[key]),q=at(p);
-   await page.mouse.move(q.x,q.y);await page.mouse.down();await page.mouse.move(q.x+12,q.y-8,{steps:4});await page.mouse.up();await page.waitForTimeout(100);
-   const next=await getGroup();assert.equal(next.mode,'anchors');assert.notEqual(next[key],g[key],key+' moved');
-   for(const other of ['shadow','base','light'].filter(k=>k!==key))assert.equal(next[other],g[other],other+' unchanged');
+ for(const i of [0,1,2]){
+  const g=await getGroup(),q=at(g.nodes[i]);await page.mouse.move(q.x,q.y);await page.mouse.down();await page.mouse.move(q.x+8,q.y-8,{steps:4});await page.mouse.up();await page.waitForTimeout(100);const next=await getGroup();assert.notEqual(next.nodes[i].c,g.nodes[i].c);assert.equal(next.mode,"curve");
  }
- await page.locator('#hueBar').scrollIntoViewIfNeeded();const hBox=await page.locator('#hueBar').boundingBox();
- for(const [i,key] of ['shadow','base','light'].entries()){
-   const g=await getGroup();const h=await page.evaluate(x=>Tessera.hexLch(x).h,g[key]);const x=hBox.x+30+h/360*(hBox.width-60),y=hBox.y+12;
-   const pt=at(await page.evaluate(hex=>Tessera.hexLch(hex),g[key]));await page.mouse.click(pt.x,pt.y);await page.waitForTimeout(75);await page.keyboard.down("Shift");await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+10,y,{steps:3});await page.mouse.up();await page.keyboard.up("Shift");await page.waitForTimeout(100);
-   const next=await getGroup();assert.notEqual(next[key],g[key],key+' hue changed');assert.equal(next.mode,'anchors');
+ const hBox=await page.locator('#hueBar').boundingBox();
+ for(const [i,offset] of [[0,-13],[2,18]]){
+  const g=await getGroup(),pt=at(g.nodes[i]),x=hBox.x+30+g.nodes[i].h/360*(hBox.width-60);
+  await page.mouse.click(pt.x,pt.y);await page.waitForTimeout(75);await page.keyboard.down('Shift');await page.mouse.move(x,hBox.y+12);await page.mouse.down();await page.mouse.move(x+offset,hBox.y+12,{steps:3});await page.mouse.up();await page.keyboard.up('Shift');await page.waitForTimeout(100);assert.notEqual((await getGroup()).nodes[i].h,g.nodes[i].h)
  }
  const variants={};for(let blend of ['OKLCH','RGB','HSV']){await page.selectOption('#blend',blend);await page.waitForTimeout(75);variants[blend]=await page.evaluate(()=>Tessera.getState().colors.map(c=>c.hex).join(','))}
  assert.equal(new Set(Object.values(variants)).size,3);console.log('Blend modes differ:',Object.keys(variants));
- await page.click('[data-mode="curve"]');await page.waitForTimeout(100);
+ assert.equal((await getGroup()).mode,"curve");
  let before=await page.evaluate(()=>Tessera.getState().groups.find(g=>g.id===Tessera.getState().activeId).nodes.length);
  await page.locator('#lcGraph').scrollIntoViewIfNeeded();
  await page.locator('#lcGraph').dblclick({position:{x:70,y:30}});await page.waitForTimeout(100);
@@ -200,8 +224,8 @@ const assert=require('node:assert/strict');const path=require('node:path');const
  const firstKid=initialKids[0],childRow=id=>page.locator('#groups .group-row[data-group-id="'+id+'"]');
  const comparable=g=>{const {id,name,parentId,...rest}=g;return rest};
  assert.deepEqual(comparable(firstKid),comparable(parentSnap));assert.equal(await page.locator('#groups .variant-row').count(),3);
- await childRow(firstKid.id).click();await page.waitForTimeout(100);assert.equal((await getGroup()).id,firstKid.id);assert.equal(await page.locator('#previews canvas').count(),5); assert.deepEqual(await previewIds(),stableOrder);assert.equal(await page.locator('[data-current="true"]').getAttribute('data-preview'),firstKid.id);
- await page.fill('#groupName','My alternate');await page.locator('#groupName').press('Tab');await page.fill('#count','6');await page.locator('#count').press('Tab');await page.waitForTimeout(100);
+ await childRow(firstKid.id).click();await page.locator('[data-current="true"][data-preview="'+firstKid.id+'"]').waitFor();assert.equal((await getGroup()).id,firstKid.id);assert.equal(await page.locator('#previews canvas').count(),5); assert.deepEqual(await previewIds(),stableOrder);assert.equal(await page.locator('[data-current="true"]').getAttribute('data-preview'),firstKid.id);
+ await page.locator('.group-row.active').press('F2');await page.fill('.group-rename-input','My alternate');await page.locator('.group-rename-input').press('Enter');await page.fill('#count','6');await page.locator('#count').press('Tab');await page.waitForTimeout(100);
  const editedKid=await getGroup();assert.equal(editedKid.name,'My alternate');assert.equal(editedKid.samples.length,6);
  assert.deepEqual(await page.evaluate(id=>Tessera.getState().groups.find(g=>g.id===id),pid),parentSnap);
  await page.click('#saveCandidate');await page.waitForTimeout(100);let siblings=await children();assert.equal(siblings.length,4);assert.deepEqual(comparable(siblings.at(-1)),comparable(editedKid));
@@ -319,6 +343,92 @@ const assert=require('node:assert/strict');const path=require('node:path');const
  for(const v of [huePixels.lo,huePixels.hi,huePixels.normal])assert(v.every(x=>x>190),'hue path visibly rendered');
  assert(huePixels.middle.some(x=>x<185),'no long seam-spanning line');
  await page.screenshot({path:path.join(os.tmpdir(),'tessera-context-closed-review.png'),fullPage:true});await page.locator('#ramp .color-tile').last().click({button:'right'});assert(await page.locator('#detailMenu').isVisible());await page.screenshot({path:path.join(os.tmpdir(),'tessera-detail-sample-slider-review.png'),fullPage:true});await page.keyboard.press('Escape');
+ // Close preview cards independently, including the original; never delete the palette or source data.
+ await page.click('#demoImage');await page.waitForTimeout(100);
+ const closeGroupId=(await getGroup()).id;
+ const closePaletteBefore=await page.evaluate(()=>Tessera.getState().groups);
+ await page.locator('[data-preview="'+closeGroupId+'"] .close-preview').click();await page.waitForTimeout(100);
+ assert.equal(await page.locator('[data-preview="'+closeGroupId+'"]').count(),0);
+ assert.deepEqual(await page.evaluate(()=>Tessera.getState().groups),closePaletteBefore);
+ await page.locator('[data-preview="source"] .close-preview').click();await page.waitForTimeout(100);
+ assert.equal(await page.locator('#previews .preview-card').count(),0);
+ await page.click('#compareTargetButton');await page.locator('input[data-compare-target="source"]').check();await page.locator('input[data-compare-target="'+closeGroupId+'"]').check();await page.keyboard.press('Escape');await page.waitForTimeout(100);
+ assert.equal(await page.locator('#previews canvas').count(),2);
+ // Close confirmation: cancel, save and close, open the exported project and close without saving.
+ await page.click('#closeProject');assert(await page.locator('#projectCloseDialog').isVisible());await page.click('#cancelProjectClose');assert(await page.locator('#ramp').isVisible());
+ await page.click('#closeProject');await page.screenshot({path:path.join(os.tmpdir(),'tessera-close-project-review.png')});
+ const [closedFile]=await Promise.all([page.waitForEvent('download'),page.click('#saveProjectClose')]);const closedDoc=JSON.parse(fs.readFileSync(await closedFile.path(),'utf8'));
+ assert.equal(closedDoc.source.width,16);assert.deepEqual(closedDoc.groups,closePaletteBefore);assert(await page.locator('#projectWelcome').isVisible());assert(!(await page.locator('.docking-workspace').isVisible()));
+ await page.reload();await page.locator('#projectWelcome').waitFor();assert(!(await page.locator('.docking-workspace').isVisible()));
+ await page.locator('#projectInput').setInputFiles({name:'closed.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(closedDoc))});await page.locator('#ramp .color-tile').first().waitFor();await page.locator('#previews canvas').nth(1).waitFor();assert.equal(await page.locator('#previews canvas').count(),2);
+ await page.click('#closeProject');await page.click('#discardProjectClose');await page.click('#newProject');await page.locator('#ramp .color-tile').first().waitFor();await page.waitForTimeout(100);
+ assert.deepEqual(await page.evaluate(()=>Tessera.getState().groups.map(g=>g.name)),['Deep Sky','Berry','Forest','Sand']);
+ // Optional item outline is independent, persists in project JSON, and appears in palette sheet.
+ const outlineGroup=await getGroup();assert.equal(await page.locator("#outlineCount").inputValue(),"0");
+ await page.fill("#outlineCount","3");await page.locator("#outlineCount").press("Tab");await page.locator(".outline-swatch").nth(2).waitFor();assert.equal(await page.locator(".outline-swatch").count(),3);assert.equal(await page.locator("#outlineCountSlider").count(),0);
+ assert.equal(await page.locator('#ramp .color-tile').count(),outlineGroup.samples.length);
+ await page.fill('#outlineHex','#142332');await page.locator('#outlineHex').press('Tab');
+ await page.waitForFunction(()=>Tessera.getState().groups.find(g=>g.id===Tessera.getState().activeId).outlineHex==='#142332');
+ await page.click('#paletteBoardButton');await page.locator('#paletteBoard').waitFor();
+ assert.equal(await page.locator('#paletteBoardLayout').inputValue(),'diagonal');
+ assert.equal(await page.locator('.diagonal-swatch-stage canvas').count(),4);
+ const diagCheck=await page.evaluate(()=>{const canvas=document.querySelector('.diagonal-swatch-stage canvas');return {width:canvas.width,height:canvas.height,pixels:[...canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data]}});assert.equal(diagCheck.width,10);assert.equal(diagCheck.height,10);assert.equal(diagCheck.pixels[(3*4)+3],0);assert.equal(diagCheck.pixels[3],255);
+ const stackCheck=await page.evaluate(()=>{const d=diagonalSwatch({colors:["#C8C8C8","#646464","#202020"],outlines:["#808080","#404040"]}),pixel=(x,y)=>Array.from(d.data.slice((y*d.width+x)*4,(y*d.width+x)*4+4));return {overlap:pixel(2,2),outlineOverlap:pixel(2,0),outside:pixel(3,0),background:getComputedStyle(document.querySelector(".diagonal-swatch-stage")).backgroundColor}});assert.deepEqual(stackCheck.overlap,[200,200,200,255]);assert.deepEqual(stackCheck.outlineOverlap,[128,128,128,255]);assert.equal(stackCheck.outside[3],0);assert.equal(stackCheck.background,"rgba(0, 0, 0, 0)");
+ const [diagPng]=await Promise.all([page.waitForEvent('download'),page.click('#exportPaletteBoard')]);const diagBytes=fs.readFileSync(await diagPng.path());assert.equal(diagBytes.readUInt32BE(16),43);assert.equal(diagBytes.readUInt32BE(20),10);
+ await page.screenshot({path:path.join(os.tmpdir(),'tessera-diagonal-board.png')});
+ await page.selectOption('#paletteBoardLayout','vertical');
+ assert.equal(await page.locator('.palette-board-row').count(),4);
+ assert.equal(await page.locator('.palette-board-row').first().locator('.palette-board-cell').count(),10);
+ const [boardPng]=await Promise.all([page.waitForEvent('download'),page.click('#exportPaletteBoard')]);const png=fs.readFileSync(await boardPng.path());assert.equal(png.readUInt32BE(16),4);assert.equal(png.readUInt32BE(20),10);
+ await page.selectOption("#paletteBoardLayout","horizontal");const [wideBoard]=await Promise.all([page.waitForEvent("download"),page.click("#exportPaletteBoard")]);const widePng=fs.readFileSync(await wideBoard.path());assert.equal(widePng.readUInt32BE(16),10);assert.equal(widePng.readUInt32BE(20),4);
+ const [catalogFile]=await Promise.all([page.waitForEvent("download"),page.click("#exportAsepriteCatalog")]);const catalog=JSON.parse(fs.readFileSync(await catalogFile.path(),"utf8"));assert.equal(catalog.format,"TesseraPaletteCatalog");assert.equal(catalog.palettes[0].colors.length,7);assert.equal(catalog.palettes[0].outlines.length,3);assert.equal(catalog.palettes[0].outlines[0],"#142332");
+ await page.click('#closePaletteBoard');const [outlineSave]=await Promise.all([page.waitForEvent('download'),page.click('#saveProject')]);const outlineDoc=JSON.parse(fs.readFileSync(await outlineSave.path(),'utf8'));
+ assert.equal(outlineDoc.groups[0].outlineHex,'#142332');assert.equal(outlineDoc.groups[0].outlineEnabled,true);assert.equal(outlineDoc.groups[0].outlineCount,3);
+ await page.locator('#projectInput').setInputFiles({name:'outline.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(outlineDoc))});await page.waitForFunction(()=>document.getElementById('outlineHex').value==='#142332');
+ await page.click('#resetOutline');await page.waitForFunction(()=>Tessera.getState().groups[0].outlineHex===null);
+ await page.fill("#outlineCount","0");await page.locator("#outlineCount").press("Tab");await page.locator(".outline-swatch").first().waitFor({state:"detached"});
+
+
+ // Managed bridge UI: no user file I/O; a synthetic Aseprite peer acknowledges requests.
+ await page.evaluate(()=>{
+   const c=document.createElement("canvas");c.width=c.height=16;const x=c.getContext("2d");x.fillStyle="#102030";x.fillRect(0,0,16,16);
+   const bytes=Array.from(atob(c.toDataURL("image/png").split(",")[1]),c=>c.charCodeAt(0));
+   window.liveWrites=[];
+   window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
+     if(cmd==="publish_palette_sync"){window.liveWrites.push(JSON.parse(args.snapshot));return "C:/test/aseprite-live.json"}
+     if(cmd==="read_bridge_sheet")return bytes;
+     if(cmd==="list_bridge_clients"){
+       const p=window.liveWrites.at(-1),q=p?.control;
+       if(!q)return [];
+       const selected=q.clientId==="fixture";let phase=selected?q.mode:"idle";
+       if(phase==="apply")phase="applied";if(phase==="restore"||phase==="commit")phase="stopped";
+       return [JSON.stringify({format:"TesseraBridgeClient",version:1,id:"fixture",session:p.session,timestamp:Math.floor(Date.now()/1000),docToken:"1",ready:true,name:"fixture.aseprite",layer:"Layer",width:16,height:16,phase,imageReady:phase==="preview"||phase==="applied",ack:q.revision})]
+     }
+     throw Error(cmd);
+   }};
+ });
+ await page.evaluate(()=>window.openLegacyManagedSync());await page.waitForFunction(()=>document.getElementById("sheetClient").value==="fixture");
+ await page.click("#sheetConnect");await page.waitForFunction(()=>document.getElementById("sheetCanvas").width===16);
+ await page.selectOption("#sheetZoom","8");
+ const sheet=await page.locator("#sheetCanvas").boundingBox();
+ const region=async(x,y,w,h)=>{await page.mouse.move(sheet.x+(x+.5)*8,sheet.y+(y+.5)*8);await page.mouse.down();await page.mouse.move(sheet.x+(x+w-.5)*8,sheet.y+(y+h-.5)*8,{steps:4});await page.mouse.up()};
+ await region(0,0,4,4);await region(8,8,4,4);
+ assert.equal(await page.locator("#sheetRegionRows .sheet-region-row").count(),2);
+ const palettes=await page.evaluate(()=>Tessera.getState().groups.map(g=>g.id));
+ await page.locator("#sheetRegionRows select").nth(1).selectOption(palettes[1]);
+ await page.click("#sheetApply");
+ await page.waitForFunction(()=>window.liveWrites.some(x=>x.control?.mode==="apply"&&x.control.bindings.length===2));
+ await page.locator("#sheetRegionRows select").first().selectOption(palettes[2]);
+ await page.waitForFunction(id=>window.liveWrites.some(x=>x.control?.mode==="apply"&&x.control.bindings[0]?.paletteId===id),palettes[2]);
+ await page.locator("#sheetRegionRows select").nth(1).selectOption(palettes[3]);
+ await page.waitForFunction(id=>window.liveWrites.some(x=>x.control?.mode==="apply"&&x.control.bindings[1]?.paletteId===id),palettes[3]);
+ const managedWrites=await page.evaluate(()=>window.liveWrites.filter(x=>x.control?.mode==="apply"));
+ assert.equal(new Set(managedWrites.map(x=>x.session)).size,1);
+ await page.screenshot({path:path.join(os.tmpdir(),"tessera-sheet-sync-review.png")});
+ await page.click("#sheetRestore");await page.waitForFunction(()=>window.liveWrites.some(x=>x.control?.mode==="restore"));
+ await page.waitForFunction(()=>document.querySelectorAll("#sheetRegionRows .sheet-region-row").length===0);
+ await page.click("#sheetSyncClose");
+ console.log("PASS: Tessera managed connection discovery, sheet preview, drag regions, independent palette switches, restore");
  assert.equal(errors.length,0,errors.join('\n'));console.log('PASS: real browser interactions, LC controls/sample strip/H controls drags, blend modes, L/arc hue, image import+alpha, extraction/remap and candidate PNG, GPL+JSON exports, project import; no page errors');
  await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -18,13 +18,15 @@
     <span id="status" class="status quiet-status" role="status"></span><button type="button" id="undoEdit" title="元に戻す (Ctrl+Z)" disabled>戻す</button><button type="button" id="redoEdit" title="やり直す (Ctrl+Y)" disabled>やり直す</button>
     <button type="button" id="saveProject" title="すべての素材・ヴァリアント・読み込んだ画像をJSONで保存">プロジェクト保存</button>
     <button type="button" id="openProject">開く</button><input id="projectInput" type="file" accept=".json,application/json" hidden>
+    <button type="button" id="closeProject" title="プロジェクトを閉じる">閉じる</button>
     <button type="button" id="exportAll" class="ui-button-primary" title="全素材とヴァリアントをGPL出力">GPL出力</button>
   </div>
 </div>
+<section id="projectWelcome" class="project-welcome" hidden><h2>プロジェクト</h2><div class="row wrap"><button type="button" id="newProject" class="ui-button-primary">新規作成</button><button type="button" id="welcomeOpen">開く</button></div></section>
 <div class="app docking-workspace">
  <div class="dock-column dock-left" id="dockLeft">
   <section class="dock-pane materials-pane" aria-label="素材パレット">
-    <div class="pane-head"><h2>素材パレット</h2><span class="spacer"></span><button type="button" id="addGroup" title="新規素材" aria-label="新規素材">＋</button></div>
+    <div class="pane-head"><h2>素材パレット</h2><span class="spacer"></span><button type="button" id="paletteBoardButton" title="パレット一覧">パレット一覧</button><button type="button" id="addGroup" title="新規素材" aria-label="新規素材">＋</button></div>
     <div class="material-body">
       <div id="groups"></div>
       <div class="group-actions"><button type="button" id="duplicateGroup">複製</button><button type="button" id="removeGroup">削除</button><button type="button" id="exportGroup">選択項目 GPL</button><button type="button" id="importPalette">GPL読込</button><input id="gplInput" type="file" accept=".gpl,text/plain" hidden></div>
@@ -43,6 +45,15 @@
           <div id="curveInfo" class="curve-info quiet-ui"></div>
     </div>
   </section>
+
+  <div class="live-pane-gap" aria-hidden="true"></div>
+  <section class="dock-pane live-pane" aria-label="Aseprite LIVE">
+    <div class="pane-head"><h2>Aseprite LIVE</h2><span class="spacer"></span><button type="button" id="liveSync" aria-pressed="false" title="選択範囲を取り込みリアルタイム同期">LIVE ON</button></div>
+    <div class="live-pane-body">
+      <div class="live-connection"><select id="selectionClient" aria-label="Aseprite接続先" disabled><option value="">接続先</option></select><button type="button" id="selectionRevert" disabled title="インポート時の色に戻してLIVEを停止">元に戻す</button></div>
+      <div class="live-status-line"><span id="selectionStatus" role="status">OFF</span><span id="selectionTarget"></span></div>
+    </div>
+  </section>
  </div>
  <div id="splitColumns" class="dock-splitter split-vertical" role="separator" tabindex="0" aria-orientation="vertical" aria-label="左右の作業領域の幅" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></div>
  <div class="dock-column dock-right" id="dockRight">
@@ -54,13 +65,19 @@
   </section>
 <div id="splitRight" class="dock-splitter split-horizontal" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="テクスチャ比較と設定の高さ" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></div>
   <section class="dock-pane settings-pane" aria-label="採用色と設定">
-    <div class="pane-head"><h2>パレット編集</h2><span class="spacer"></span><label class="small" for="groupName" id="groupNameLabel">素材名</label><input id="groupName" aria-label="素材名" type="text" maxlength="64"></div>
+    <div class="pane-head"><h2>パレット編集</h2><span class="spacer"></span><div class="pane-actions"><button type="button" id="copyRamp">HEX一覧</button><button type="button" id="saveCandidate" class="ui-button-primary">ヴァリアント追加</button></div></div>
     <div class="settings-body"><div class="tiny" id="adjustTargetHint" hidden>色調整中</div>
-      <div class="plane-mode"><div class="row wrap"><span class="small">生成方式</span><div class="tab" id="modes"><button type="button" data-mode="base">基準色</button><button type="button" data-mode="anchors">3アンカー</button><button type="button" data-mode="curve">曲線</button></div></div>
-        <div class="row"><label class="small" for="blend">ブレンド</label><select id="blend"><option>OKLCH</option><option>RGB</option><option>HSV</option></select></div></div>
 
-                <div class="ramp-outer">
-            <div class="row wrap"><h2>採用パレット</h2><span id="rampLabel" class="tiny quiet-ui"></span><span class="spacer"></span><button type="button" id="copyRamp">HEX一覧</button><button type="button" id="saveCandidate" class="ui-button-primary">ヴァリアント追加</button></div>
+<div class="generation-toolbar">
+  <div class="generation-field"><label class="small" for="blend">ブレンド</label><select id="blend"><option>OKLCH</option><option>RGB</option><option>HSV</option></select></div>
+  <div class="generation-field"><label class="small" for="count">採用色数</label><input id="count" type="number" min="2" max="32" step="1" value="7" data-no-slider></div>
+  <div class="generation-field"><label class="small" for="baseColor">基準色</label><div class="value-field toolbar-color"><input id="baseColor" type="color"><input id="baseHex" type="text" aria-label="基準色HEX"></div></div>
+  <div class="generation-field"><label class="small" for="outlineCount">輪郭色数</label><input id="outlineCount" type="number" min="0" max="8" step="1" value="0" data-no-slider></div>
+  <div class="outline-detail-row" id="outlineField" hidden><label class="small" for="outlineColor">輪郭色</label><div class="value-field toolbar-color"><input type="color" id="outlineColor" aria-label="輪郭色"><input type="text" id="outlineHex" aria-label="輪郭色HEX"></div><button type="button" id="resetOutline" title="自動色に戻す">自動</button></div>
+</div>
+<div class="retired-generation-controls" hidden><div id="modes"></div><input type="checkbox" id="outlineEnabled"><input type="number" id="darkWidth" data-no-slider><input type="number" id="lightWidth" data-no-slider><input id="shadowColor" type="color"><input id="shadowHex" type="text"><input id="lightColor" type="color"><input id="lightHex" type="text"></div>
+<div class="ramp-outer">
+            <div class="row wrap"><h2>採用パレット</h2><span id="rampLabel" class="tiny quiet-ui"></span></div>
             <div class="sample-strip">
  <div class="row"><span class="tiny quiet-ui">曲線上の採用位置</span><span class="spacer"></span><button type="button" id="sampleMenuButton" class="ui-icon-button" data-icon="settings" aria-label="採用位置操作メニュー" title="採用位置操作メニュー" aria-expanded="false" aria-controls="sampleMenu"></button></div>
  <canvas id="sampleBar" class="samplebar" tabindex="0" aria-label="採用色の曲線位置バー。点をドラッグ、左右矢印で移動、上下矢印で選択"></canvas>
@@ -68,20 +85,6 @@
 <div id="ramp" class="ramp-main" aria-label="生成されたカラー一覧"></div>
           </div>
 
-      <div class="settings-grid">
-                  <div class="fieldset">
-            <div class="fieldset-title">生成設定</div>
-            <div class="formgrid">
-              <label for="count">採用色数</label><input id="count" type="number" min="2" max="32" step="1" value="7">
-              <label for="baseColor">基準色</label><div class="value-field"><input id="baseColor" type="color"><input id="baseHex" type="text" aria-label="基準色HEX"></div>
-              <label class="baseOnly" for="darkWidth">暗部の幅 L</label><input class="baseOnly" id="darkWidth" type="number" min="0" max="1" step="0.01">
-              <label class="baseOnly" for="lightWidth">明部の幅 L</label><input class="baseOnly" id="lightWidth" type="number" min="0" max="1" step="0.01">
-              <label class="anchorsOnly hide" for="shadowColor">影色</label><div class="value-field anchorsOnly hide"><input id="shadowColor" type="color"><input id="shadowHex" type="text" aria-label="影色HEX"></div>
-              <label class="anchorsOnly hide" for="lightColor">明部色</label><div class="value-field anchorsOnly hide"><input id="lightColor" type="color"><input id="lightHex" type="text" aria-label="明部色HEX"></div>
-              <label class="curveOnly hide quiet-ui">補間</label><span class="small curveOnly hide quiet-ui">滑らかな区分曲線</span>
-            </div>
-          </div>
-      </div>
       <details class="extract-details"><summary>画像からパレット抽出</summary>        <div class="row wrap inline-gap"><label class="small" for="extractCount">抽出色数</label><input id="extractCount" type="number" min="2" max="32" value="7" step="1"><button type="button" id="extractPalette">抽出</button><button type="button" id="extractToGroup">素材行に追加</button></div>
         <div id="sourcePalette" class="source-palette" aria-label="元画像から抽出した色"></div>
         <p id="sourceHint" class="tiny quiet-ui">透明ピクセルは対象外。色数を超える場合はOKLabで近い色をまとめます。</p></details>
@@ -135,7 +138,28 @@
 
  <div id="compareTargetsList"></div>
 </div>
+<dialog id="paletteBoard" class="palette-board-dialog" aria-labelledby="paletteBoardTitle"><div class="row"><h2 id="paletteBoardTitle">パレット一覧</h2><span class="spacer"></span><select id="paletteBoardLayout" aria-label="パレットの並び"><option value="diagonal" selected>斜め並び</option><option value="vertical">縦並び</option><option value="horizontal">横並び</option></select><button type="button" id="exportAsepriteCatalog" title="Aseprite用パレットJSON">Aseprite</button><button type="button" id="exportPaletteBoard" title="パレット画像をPNG出力">PNG</button><button type="button" id="closePaletteBoard" title="閉じる">×</button></div><div class="palette-board-scroll"><div id="paletteBoardRows"></div></div></dialog>
+<dialog id="projectCloseDialog" class="project-close-dialog" aria-labelledby="projectCloseTitle">
+ <h2 id="projectCloseTitle">プロジェクトを閉じる</h2>
+ <p id="projectCloseMessage">閉じる前に編集内容を保存しますか？</p>
+ <div class="row wrap"><button type="button" id="cancelProjectClose" autofocus>キャンセル</button><button type="button" id="discardProjectClose">保存せず閉じる</button><button type="button" id="saveProjectClose" class="ui-button-primary">保存して閉じる</button></div>
+</dialog>
 </main>
+<script src="liner-css/color-picker.js"></script>
+<dialog id="liveSyncDialog" class="palette-board-dialog"><div class="row"><h2>Aseprite LIVE</h2><span class="spacer"></span><button type="button" id="closeLiveSync">×</button></div><p id="liveSyncState"></p><label for="liveSyncPath">同期ファイル</label><input id="liveSyncPath" type="text" readonly><div class="row"><button id="copyLiveSyncPath" type="button">コピー</button><button id="toggleLiveSync" type="button">開始</button></div></dialog>
+<dialog id="sheetSyncDialog" class="sheet-sync-dialog" aria-labelledby="sheetSyncTitle">
+<div class="sheet-sync-head"><h2 id="sheetSyncTitle">Aseprite LIVE</h2><span class="spacer"></span><button id="legacyLiveOpen" type="button" title="旧方式">手動連携</button><button id="sheetSyncClose" type="button" title="閉じる">×</button></div>
+<div class="sheet-sync-tools"><select id="sheetClient" aria-label="Asepriteのファイル"><option value="">接続先を選択</option></select><button type="button" id="sheetRefresh" title="再検索">↻</button><button type="button" id="sheetConnect">接続</button><span class="spacer"></span><label>Zoom <select id="sheetZoom"><option value="fit" selected>FIT</option><option value=".25">25%</option><option value=".5">50%</option><option value="1">100%</option><option value="2">200%</option><option value="4">400%</option><option value="8">800%</option></select></label></div>
+<div id="sheetSyncStatus" role="status" class="sheet-sync-status">接続先を検索中</div>
+<div class="sheet-sync-body"><div class="sheet-sync-viewport" id="sheetViewport"><div id="sheetStage" class="sheet-stage"><canvas id="sheetCanvas" width="1" height="1" aria-label="スプライトシートの領域選択"></canvas><div id="sheetOverlay" aria-hidden="true"></div></div></div><div class="sheet-sync-regions"><h3>REGIONS</h3><div id="sheetRegionRows"></div></div></div>
+<div class="sheet-sync-foot"><button type="button" id="sheetClear">全領域解除</button><span class="spacer"></span><button type="button" id="sheetRestore">元に戻して停止</button><button type="button" class="ui-button-primary" id="sheetApply">同期開始</button></div>
+</dialog>
+
+
+
+
 <script src="app.js"></script>
+<script src="sheet-sync.js"></script>
+<script src="selection-sync.js"></script>
 </body>
 </html>

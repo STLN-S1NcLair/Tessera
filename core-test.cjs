@@ -10,7 +10,7 @@ new Function(source); // Entire browser script parses.
 const c=vm.createContext({ImageData,console,crypto:require("node:crypto").webcrypto,Uint8ClampedArray,Int8Array});
 const engine=source.slice(source.indexOf("const clamp="),source.indexOf("let groups=DEFAULT_GROUPS"));
 const texture=source.slice(source.indexOf("function imageColors"),source.indexOf("function refreshSource"));
-vm.runInContext(engine+"\n"+texture+"\n globalThis.api={rgbToLab,labToRgb,labToLch,lchToLab,mapGamut,hexRgb,rgbHex,hexLch,wrapH,deltaH,hueSegments,rgbToHsv,hsvToRgb,makeRamp,computeRamp,measurePath,translatedNodes,adjustGroup,groupFromColors,legacyCandidateRamp,migrateCandidates,transformed,extractColors,indexMap,recolor};",c);
+vm.runInContext(engine+"\n"+texture+"\n globalThis.api={rgbToLab,labToRgb,labToLch,lchToLab,mapGamut,hexRgb,rgbHex,hexLch,wrapH,deltaH,hueSegments,rgbToHsv,hsvToRgb,makeRamp,computeRamp,measurePath,translatedNodes,adjustGroup,groupFromColors,legacyCandidateRamp,migrateCandidates,transformed,extractColors,indexMap,recolor,buildSourcePaletteMap,recolorSourceRoles,applyItemOutline,outlineColor,outlineColors,paletteHexes};",c);
 const t=c.api;
 const examples=["#000000","#FFFFFF","#FF0000","#00FF00","#0000FF","#3A292D","#50485F","#AB28CD"];
 for(const h of examples)assert.equal(t.mapGamut(t.hexLch(h)).hex,h);
@@ -75,3 +75,22 @@ const ambiguous=t.migrateCandidates([oldParent,t.makeRamp("Material","#111111")]
 let reconstructed=t.groupFromColors("source",["#FFFFFF","#000000","#3A292D","#50485F"]);assert.deepEqual(Array.from(t.computeRamp(reconstructed).colors,x=>x.hex),["#000000","#3A292D","#50485F","#FFFFFF"]);
 let data=new ImageData(new Uint8ClampedArray([0,0,0,0,12,20,30,128,210,230,240,255]),3,1),pal=t.extractColors(data,7);assert.equal(pal.length,2);let dst=t.recolor(data,["#112233","#AACCEE"],pal,t.indexMap(data,pal));assert.deepEqual(Array.from(dst.data),[0,0,0,0,17,34,51,128,170,204,238,255]);assert.equal(dst.width,3);assert.equal(dst.height,1);
 data=new ImageData(32,32);for(let i=0;i<1024;i++){data.data.set([i%256,(i*13)%256,(Math.floor(i/8)*29)%256,255],i*4)};pal=t.extractColors(data,8);assert(pal.length<=8&&pal.length>=2);assert.equal(t.extractColors(data,8).join(),pal.join());console.log("PASS: JS syntax, 308 OKLCH roundtrips, RGB/HSV roundtrips, hue wrapping, gamut mapping, all generation/blend modes, distinct L/arc and manual hue, exact imported palette ramps, deterministic extraction, alpha/dimension preserving recolor");
+
+// Separate outline color never changes the ramp sample count or the source alpha.
+const og=t.makeRamp("Item","#6C8B96");assert.equal(t.outlineColor(og),null);
+og.outlineEnabled=true;const ordinary=t.computeRamp(og).colors;const auto=t.outlineColor(og);
+assert(t.hexLch(auto).l<Math.min(...ordinary.map(c=>c.l)));
+assert.equal(t.paletteHexes(og).length,ordinary.length+1);
+og.outlineHex="#142332";assert.equal(t.outlineColor(og),"#142332");
+const icon=new ImageData(5,5);for(let y=1;y<4;y++)for(let x=1;x<4;x++)icon.data.set([100,150,200,x===1&&y===1?128:255],(y*5+x)*4);
+const bordered=t.applyItemOutline(icon,og.outlineHex),p=(d,x,y)=>Array.from(d.data.slice((y*5+x)*4,(y*5+x)*4+4));
+assert.deepEqual(p(bordered,1,1),[20,35,50,128]);assert.deepEqual(p(bordered,2,2),[100,150,200,255]);assert.deepEqual(p(bordered,0,0),[0,0,0,0]);assert.deepEqual(p(icon,1,1),[100,150,200,128]);
+const opaque=new ImageData(new Uint8ClampedArray(16).fill(255),2,2);assert.deepEqual(Array.from(t.applyItemOutline(opaque,"#000000").data),Array.from(opaque.data));
+console.log("PASS: independent outline shade, alpha-preserving inner silhouette, opaque texture unchanged");
+
+// Multi-color outlines use source lightness rank, without altering the normal ramp.
+og.outlineCount=3;const outlineRamp=t.outlineColors(og);assert.equal(outlineRamp.length,3);assert.equal(outlineRamp[0],og.outlineHex);assert.deepEqual(t.computeRamp(og).colors,ordinary);assert.equal(t.paletteHexes(og).length,ordinary.length+3);const rank=new Int8Array(25);rank[1*5+1]=0;rank[1*5+2]=2;const multi=t.applyItemOutline(icon,outlineRamp,rank,3);assert.deepEqual(p(multi,1,1).slice(0,3),Array.from(t.hexRgb(outlineRamp[0]),v=>Math.round(v*255)));assert.deepEqual(p(multi,2,1).slice(0,3),Array.from(t.hexRgb(outlineRamp[2]),v=>Math.round(v*255)));assert.deepEqual(p(multi,2,2),p(icon,2,2));og.outlineEnabled=false;assert.equal(t.outlineColors(og).length,0);console.log("PASS: independent multi-shade outline generation and rank mapping");
+
+const autoGroup=t.makeRamp("Dark","#6C8B96");autoGroup.outlineEnabled=true;autoGroup.outlineCount=8;const autoDark=t.outlineColors(autoGroup);assert.equal(autoDark.length,8);assert(autoDark.every(h=>t.hexLch(h).l<Math.min(...t.computeRamp(autoGroup).colors.map(c=>c.l))));autoGroup.mode="anchors";autoGroup.shadow="#000000";assert(t.outlineColors(autoGroup).every(h=>h==="#000000"));
+
+const src=["#112233","#445566","#778899"]; const main=["#334455","#AABBCC"], edge=["#010203"];let roles=Array.from(t.buildSourcePaletteMap(src,main,edge,[]));assert.deepEqual(roles,["#334455","#AABBCC","#AABBCC"]);roles=Array.from(t.buildSourcePaletteMap(src,main,edge,["#112233"]));assert.deepEqual(roles,["#010203","#334455","#AABBCC"]);roles=Array.from(t.buildSourcePaletteMap(src,main,[],["#112233"]));assert.deepEqual(roles,[null,"#334455","#AABBCC"]);const pixels=new ImageData(new Uint8ClampedArray([17,34,51,128,68,85,102,255,119,136,153,255,0,0,0,0]),4,1),maskIndex=new Int8Array([0,1,2,-1]);const result=t.recolorSourceRoles(pixels,main,[],src,maskIndex,["#112233"]);assert.deepEqual(Array.from(result.data.slice(0,4)),[17,34,51,128]);assert.deepEqual(Array.from(result.data.slice(4,8)),[51,68,85,255]);assert.deepEqual(Array.from(result.data.slice(12,16)),[0,0,0,0]);console.log("PASS: explicit source outline roles, zero outlines preserve source, alpha preserved");

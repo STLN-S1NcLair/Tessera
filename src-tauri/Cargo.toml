@@ -1,6 +1,6 @@
 [package]
 name = "tessera"
-version = "0.2.0"
+version = "0.3.0"
 description = "Palette and pixel-art color workbench"
 edition = "2021"
 license = "MIT"
@@ -10,6 +10,9 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
+
+[target.'cfg(windows)'.dependencies]
+rfd = { version = "=0.17.2", default-features = false }
 
 [features]
 default = []

@@ -1,18 +1,21 @@
 {
   "name": "tessera",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "scripts": {
     "build": "node scripts/build.cjs",
-    "desktop": "npm run build && node scripts/collect-licenses.cjs && cargo run --manifest-path src-tauri/Cargo.toml --features custom-protocol --locked",
+    "desktop": "npm run build && npm run build:bridge && node scripts/collect-licenses.cjs && cargo run --manifest-path src-tauri/Cargo.toml --features custom-protocol --locked",
     "preview": "npm run build && node scripts/preview.cjs",
     "test": "node core-test.cjs",
     "design:update": "git submodule update --init --remote -- vendor/frame-css && npm run build",
     "tauri": "tauri",
-    "release:windows": "tauri build --bundles nsis --target x86_64-pc-windows-msvc -- --locked"
+    "release:windows": "tauri build --bundles nsis --target x86_64-pc-windows-msvc -- --locked",
+    "build:bridge": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-aseprite.ps1",
+    "test:browser": "node smoke-test.cjs && node selection-smoke.cjs && node project-save-smoke.cjs"
   },
   "license": "MIT",
   "devDependencies": {
-    "@tauri-apps/cli": "2.13.1"
+    "@tauri-apps/cli": "2.13.1",
+    "playwright": "1.64.0"
   }
 }

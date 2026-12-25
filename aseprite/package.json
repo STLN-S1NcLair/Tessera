@@ -1,0 +1,22 @@
+{
+  "name": "tessera-bridge",
+  "displayName": "Tessera Bridge",
+  "description": "Live palette comparison and selection import for Tessera.",
+  "version": "0.5.0",
+  "author": {
+    "name": "371tti",
+    "url": "https://github.com/STLN-S1NcLair/Tessera"
+  },
+  "publisher": "371tti",
+  "license": "MIT",
+  "categories": [
+    "Scripts"
+  ],
+  "contributes": {
+    "scripts": [
+      {
+        "path": "./bridge.lua"
+      }
+    ]
+  }
+}

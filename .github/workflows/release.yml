@@ -33,12 +33,23 @@ jobs:
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           if ($version -notmatch '^\d+\.\d+\.\d+$' -or $env:TAG -ne "v$version") { throw 'Tag does not match package version' }
           if ((Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version -ne $version) { throw 'Tauri version mismatch' }
+          if ((Get-Content src-tauri/Cargo.toml -Raw) -notmatch ('(?m)^version = "' + [regex]::Escape($version) + '"\r?$')) { throw 'Cargo version mismatch' }
+          if ((Get-Content aseprite/package.json -Raw | ConvertFrom-Json).version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid Bridge version' }
       - name: Install build dependencies
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           rustup target add x86_64-pc-windows-msvc
-      - name: Test palette engine
-        run: npm test
+      - name: Build and test frontend
+        run: |
+          npm test
+          npm run build
+          npx playwright install chromium
+          npm run test:browser
+      - name: Package extension and test native save
+        run: |
+          npm run build:bridge
+          node scripts/collect-licenses.cjs
+          cargo test --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc --features custom-protocol --locked
       - name: Test release flow without GitHub writes
         run: ./scripts/test-publish-release.ps1
       - name: Build Windows installer
@@ -49,6 +60,8 @@ jobs:
           if ($installer.Count -ne 1) { throw 'Expected exactly one installer' }
           New-Item -ItemType Directory -Path release-files | Out-Null
           Copy-Item -LiteralPath $installer[0].FullName -Destination release-files
+          $bridgeVersion = (Get-Content aseprite/package.json -Raw | ConvertFrom-Json).version
+          Copy-Item -LiteralPath dist-aseprite/Tessera-bridge.aseprite-extension -Destination "release-files/Tessera-bridge-v$bridgeVersion.aseprite-extension"
           Compress-Archive -Path dist/licenses,dist/THIRD_PARTY_NOTICES.md -DestinationPath release-files/third-party-licenses.zip
           Get-ChildItem release-files -File | ForEach-Object { (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant() + '  ' + $_.Name } | Set-Content release-files/SHA256SUMS.txt -Encoding UTF8
       - name: Verify and publish release
