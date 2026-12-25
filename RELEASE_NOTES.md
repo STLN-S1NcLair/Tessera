@@ -1,14 +1,15 @@
-## Tessera 0.2.0
+Tessera is an open-source desktop palette and texture workbench for pixel art and game assets.
 
-First Windows desktop preview of the MIT-licensed palette and texture workbench.
+### Download
 
-- OKLCH / RGB / HSV palette generation, editable curves and independently movable sample colors.
-- Named material palettes and variants; drag palettes into the texture comparison area.
-- Live recoloring and color adjustments; import and export PNG, GPL and JSON.
-- Resizable panels, native offline desktop packaging, Liner CSS and Tabler Icons.
+- **Windows 10/11 x64**: download the Tessera setup executable and install. Microsoft Edge WebView2 is required.
+- The installer is not code-signed; Windows may show an unknown-publisher warning.
+- Use SHA256SUMS.txt to verify the installer. Third-party license notices are bundled and available in third-party-licenses.zip.
 
-**Windows 10/11 x64:** download the NSIS setup executable. Microsoft Edge WebView2 is required (the installer can obtain it if missing). The installer is not code-signed; Windows may show an unknown-publisher warning. The app itself runs without a network connection.
+### Features
 
-Check SHA256SUMS.txt to verify downloads. Third-party license notices are installed with the app and included in third-party-licenses.zip.
+OKLCH / RGB / HSV palette generation, editable color curves and hue shifts, material palettes and variants, live texture comparisons, and PNG / GPL / JSON export. The app can operate offline.
 
-This early version may change project formats or behavior; keep backups of exported projects.
+### License
+
+MIT. This is an early development version; back up important projects before upgrading.

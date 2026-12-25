@@ -31,7 +31,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          if ($env:TAG -ne "v$version") { throw 'Tag does not match package version' }
+          if ($version -notmatch '^\d+\.\d+\.\d+$' -or $env:TAG -ne "v$version") { throw 'Tag does not match package version' }
           if ((Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version -ne $version) { throw 'Tauri version mismatch' }
       - name: Install build dependencies
         run: |
@@ -39,6 +39,8 @@ jobs:
           rustup target add x86_64-pc-windows-msvc
       - name: Test palette engine
         run: npm test
+      - name: Test release flow without GitHub writes
+        run: ./scripts/test-publish-release.ps1
       - name: Build Windows installer
         run: npm run release:windows
       - name: Prepare release files
@@ -49,18 +51,8 @@ jobs:
           Copy-Item -LiteralPath $installer[0].FullName -Destination release-files
           Compress-Archive -Path dist/licenses,dist/THIRD_PARTY_NOTICES.md -DestinationPath release-files/third-party-licenses.zip
           Get-ChildItem release-files -File | ForEach-Object { (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant() + '  ' + $_.Name } | Set-Content release-files/SHA256SUMS.txt -Encoding UTF8
-      - name: Create draft release
+      - name: Verify and publish release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: |
-          $assets = @(Get-ChildItem release-files -File | ForEach-Object FullName)
-          gh release view $env:TAG --repo $env:GITHUB_REPOSITORY 2>$null
-          if ($LASTEXITCODE -eq 0) {
-            $draft = gh release view $env:TAG --repo $env:GITHUB_REPOSITORY --json isDraft --jq .isDraft
-            if ($draft -ne 'true') { throw 'Refusing to replace a published release' }
-            gh release upload $env:TAG @assets --clobber --repo $env:GITHUB_REPOSITORY
-          } else {
-            gh release create $env:TAG @assets --draft --verify-tag --title "Tessera $env:TAG" --notes-file RELEASE_NOTES.md --repo $env:GITHUB_REPOSITORY
-          }
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        run: ./scripts/publish-release.ps1 -Tag $env:TAG -Repository $env:GITHUB_REPOSITORY

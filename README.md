@@ -23,7 +23,7 @@ Tessera は、ピクセルアートやゲーム用テクスチャの配色制作
 
 ## リリースビルド
 
-Windows x64: `npm ci` の後、`npm run release:windows` で NSIS インストーラーを生成します。出力は `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/`。バージョンと一致する `vX.Y.Z` タグを push すると GitHub Actions がテストし、インストーラー・ライセンス文書・SHA256 チェックサムをドラフトリリースへ添付します。公開前に内容を確認してください。
+Windows x64: `npm ci` の後、`npm run release:windows` で NSIS インストーラーを生成します。出力は `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/`。バージョンと一致する `vX.Y.Z` タグを push すると GitHub Actions がテスト・Windows インストーラーのビルドを行い、インストーラー・ライセンス文書・SHA256 チェックサムの添付を検証してから自動公開します。通常のブランチ push では公開しません。既に公開済みのリリースは上書きしません。リリース説明は `RELEASE_NOTES.md` と GitHub の自動生成変更履歴を組み合わせます。初回配布用の日本語説明は [docs/releases/v0.2.0.md](docs/releases/v0.2.0.md) を参照してください。
 
 ## ライセンス
 
