@@ -77,8 +77,8 @@ async function dispatch(op,args,expectedSession,expiresAt){
    keys(args,["expectedRevision","paletteId","patch"]);return commitPalette(patchPalette(structuredClone(group(args.paletteId)),args.patch));
  }
  case "adjust_palette":{
-   keys(args,["expectedRevision","paletteId","values"]);const v=object(args.values,"values");keys(v,["h","l","c","contrast","tone","strength"]);
-   const vals={h:number(v.h??0,-360,360,"h"),l:number(v.l??0,-100,100,"l"),c:number(v.c??100,0,300,"c"),contrast:number(v.contrast??100,0,300,"contrast"),tone:v.tone??"linear",strength:number(v.strength??100,0,200,"strength")};if(!["linear","illuminate"].includes(vals.tone))fail("tone must be linear or illuminate");return commitPalette(adjustGroup(group(args.paletteId),vals).group);
+   keys(args,["expectedRevision","paletteId","values"]);const v=object(args.values,"values");keys(v,["h","hueShift","l","c","contrast","tone","strength"]);
+   const vals={h:number(v.h??0,-360,360,"h"),hueShift:number(v.hueShift??0,-180,180,"hueShift"),l:number(v.l??0,-100,100,"l"),c:number(v.c??100,0,300,"c"),contrast:number(v.contrast??100,0,300,"contrast"),tone:v.tone??"linear",strength:number(v.strength??100,0,200,"strength")};if(!["linear","illuminate"].includes(vals.tone))fail("tone must be linear or illuminate");return commitPalette(adjustGroup(group(args.paletteId),vals).group);
  }
  case "select_palette":keys(args,["expectedRevision","paletteId"]);chooseGroup(group(args.paletteId).id);return {revision:revision(),activeId};
  case "set_comparison":{

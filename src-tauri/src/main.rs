@@ -131,6 +131,43 @@ async fn save_project(window: tauri::WebviewWindow, snapshot: String, force_dial
     }).await.map_err(|e|e.to_string())?
 }
 
+// Exports always ask the user for an output path; they never rebind Ctrl+S.
+fn generated_extension(filename: &str) -> Result<&str, String> {
+    if filename.is_empty() || filename.len() > 240 || filename.chars().any(|c| c.is_control() || r#"<>:"/\|?*"#.contains(c)) {
+        return Err("Invalid suggested filename".into());
+    }
+    let ext = std::path::Path::new(filename).extension().and_then(|s| s.to_str()).ok_or("Missing extension")?;
+    match ext { "png" | "gpl" | "json" => Ok(ext), _ => Err("Unsupported export type".into()) }
+}
+#[cfg(windows)]
+static LAST_EXPORT_DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
+#[cfg(windows)]
+#[tauri::command]
+async fn save_generated_file(window: tauri::WebviewWindow, filename: String, data: Vec<u8>) -> Result<Option<String>, String> {
+    if data.is_empty() || data.len() > PROJECT_MAX_BYTES { return Err("Invalid export size (maximum 32 MiB)".into()); }
+    let ext = generated_extension(&filename)?.to_owned();
+    tauri::async_runtime::spawn_blocking(move || {
+        let label = match ext.as_str() { "png" => "PNG image", "gpl" => "GIMP palette", _ => "JSON file" };
+        let mut dialog = rfd::FileDialog::new().set_parent(&window).set_title("Tessera - Export").add_filter(label, &[ext.as_str()]).set_file_name(&filename);
+        let prior = LAST_EXPORT_DIR.lock().map_err(|e|e.to_string())?.clone();
+        if let Some(dir) = prior.filter(|d|d.is_dir()) { dialog=dialog.set_directory(dir); }
+        else if let Ok(downloads)=window.app_handle().path().download_dir(){dialog=dialog.set_directory(downloads);}
+        let Some(path) = dialog.save_file() else { return Ok(None); };
+        // The native dialog handles existing-file confirmation and extension completion.
+        if path.extension().and_then(|s|s.to_str()).map(|x|x.eq_ignore_ascii_case(&ext)) != Some(true) {
+            return Err(format!("Select a .{} filename", ext));
+        }
+        write_project_file(&path, &data)?;
+        *LAST_EXPORT_DIR.lock().map_err(|e|e.to_string())? = path.parent().map(|p|p.to_path_buf());
+        Ok(Some(path.to_string_lossy().into_owned()))
+    }).await.map_err(|e|e.to_string())?
+}
+#[cfg(not(windows))]
+#[tauri::command]
+async fn save_generated_file(_window: tauri::WebviewWindow, _filename: String, _data: Vec<u8>) -> Result<Option<String>, String> {
+    Err("Native export is currently available on Windows".into())
+}
+
 #[cfg(windows)]
 #[tauri::command]
 async fn open_project_dialog(window: tauri::WebviewWindow, previous_path: Option<String>) -> Result<Option<(String,String,String)>,String>{
@@ -295,7 +332,7 @@ fn editor_stop(app:tauri::AppHandle,session:String)->Result<(),String>{
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![publish_palette_sync,list_bridge_clients,read_bridge_sheet,read_bridge_import,save_project,open_project_dialog,accept_open_project,clear_project_file,editor_startup_requested,editor_start,editor_poll,editor_respond,editor_stop])
+        .invoke_handler(tauri::generate_handler![publish_palette_sync,list_bridge_clients,read_bridge_sheet,read_bridge_import,save_project,save_generated_file,open_project_dialog,accept_open_project,clear_project_file,editor_startup_requested,editor_start,editor_poll,editor_respond,editor_stop])
         .run(tauri::generate_context!())
         .expect("error while running Tessera");
 }
@@ -303,6 +340,16 @@ fn main() {
 #[cfg(test)]
 mod project_tests {
     use super::*;
+    #[test]
+    fn generated_export_names_are_basenames_with_known_formats() {
+        assert_eq!(generated_extension("Hidan.png").unwrap(), "png");
+        assert_eq!(generated_extension("palette.gpl").unwrap(), "gpl");
+        assert_eq!(generated_extension("palette.json").unwrap(), "json");
+        assert!(generated_extension("../other.png").is_err());
+        assert!(generated_extension("C:/other.png").is_err());
+        assert!(generated_extension("run.exe").is_err());
+        assert!(generated_extension("no-extension").is_err());
+    }
     #[test]
     fn selected_project_is_replaced_and_external_changes_are_preserved() {
         let dir=std::env::temp_dir().join(format!("tessera-project-test-{}-{}",std::process::id(),PROJECT_SAVE_SERIAL.fetch_add(1,std::sync::atomic::Ordering::Relaxed)));

@@ -1,26 +1,24 @@
-## Tessera v0.4.0
+## Tessera v0.5.0
 
-### What's new
+### Palette workflow
 
-- AI editing through a local CLI and stdio MCP server, without screen automation.
-- Read and edit the open project, generate material and variant palettes, adjust curves, hue, outline colors, and compare textures.
-- Export PNG previews or JSON projects. Revision checks guard against conflicting manual edits; palette edits support Undo/Redo.
-- The **AI ON** toolbar toggle enables connection to the live editor. Disabled by default; no external server is required.
-- Codex skill included in a standalone ZIP and in the Windows installer resources.
+- Extract palettes directly from images using the material toolbar or source-texture context menu.
+- Edit individual adopted colors with the shared color picker; the curve adapts while preserving other adopted colors.
+- Delete selected items with Delete and adjust hue-shift intensity in the color adjustment window.
+- Native exports open the save dialog so the destination can be chosen.
+
+### Experimental texture generation
+
+- Generate fresh tile patterns from reference images with the selected material palette.
+- Includes the tuned plank-grain and stone region/shading methods. Stone offers four region styles and automatic reference-based selection.
+- Preview candidate tiles and mixed sets, adjust supported parameters and structure masks, export PNGs or use a candidate as the comparison source.
+- Stone supports 8–32 px; planks support 8–128 px. Generator settings and reference masks are session-only. This is an auxiliary experimental feature, not an automatic guarantee of artistic quality. No Minecraft texture assets are included.
 
 ### Downloads
 
-- **Tessera_0.4.0_x64-setup.exe**: unsigned Windows 10/11 x64 installer, requires Microsoft Edge WebView2.
-- **Tessera-ai-v0.4.0.zip**: Tessera skill, CLI, MCP server, setup guide and MIT license. Requires Node.js 20+ and a running Tessera with AI ON.
-- **Tessera-bridge-v0.5.0.aseprite-extension**: optional Aseprite extension, also included with the installer. Install manually from Aseprite Extensions preferences.
-- **third-party-licenses.zip** and **SHA256SUMS.txt**: license notices and file checksums.
+- **Tessera_0.5.0_x64-setup.exe**: unsigned Windows 10/11 x64 installer; requires Microsoft Edge WebView2.
+- **Tessera-ai-v0.5.0.zip**: skill, CLI, local stdio MCP server, setup guide and MIT license. Requires Node.js 20+ and Tessera with AI ON.
+- **Tessera-bridge-v0.5.0.aseprite-extension**: optional Aseprite extension (unchanged), also bundled with the installer.
+- **third-party-licenses.zip** and **SHA256SUMS.txt**: license notices and checksums.
 
-### AI setup
-
-Extract the AI ZIP; see tessera/README.md. Copy the tessera skill into your Codex skills directory, or configure scripts/tessera-mcp.mjs as a local stdio MCP server. Then enable AI ON in Tessera. Agent configuration is not changed automatically.
-
-### Upgrade notes
-
-Existing JSON projects remain supported. Back up important project and Aseprite files. AI editing works within the active app; save the project deliberately using Ctrl+S. Bridge 0.5.0 remains unchanged.
-
-MIT license. Local/offline workflow.
+Back up important project and Aseprite files before updating. Existing palette projects remain supported. MIT license; local/offline workflow.

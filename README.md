@@ -64,4 +64,22 @@ MCPの通信は公式の[stdio仕様](https://modelcontextprotocol.io/specificat
 
 ### Standalone AI tools
 
-Download **Tessera-ai-v0.4.0.zip** (or the matching future release asset) from [GitHub Releases](https://github.com/STLN-S1NcLair/Tessera/releases). It includes the Tessera skill, CLI, stdio MCP server, setup guide and MIT license. The same skill and scripts are bundled in the Windows installer under `ai/tessera/`. See [AI setup](.agents/skills/tessera/README.md). Node.js 20+ and a running Tessera 0.4.0+ with AI ON are required. No agent configuration is changed automatically.
+Download **Tessera-ai-v0.5.0.zip** (or the matching future release asset) from [GitHub Releases](https://github.com/STLN-S1NcLair/Tessera/releases). It includes the Tessera skill, CLI, stdio MCP server, setup guide and MIT license. The same skill and scripts are bundled in the Windows installer under `ai/tessera/`. See [AI setup](.agents/skills/tessera/README.md). Node.js 20+ and a running Tessera 0.4.0+ with AI ON are required. No agent configuration is changed automatically.
+
+
+## テクスチャ生成（試作）
+
+ツールバーの「テクスチャ生成」から比較元画像または1～8枚の参考画像を読み込み、石材・鉱物または木材・板材を新規生成します。参考画像の明度分布、方向性、境界密度などを取得し、パターンをプロシージャルに合成します。参考画像の断片を貼り付ける方式ではありません。
+
+- 板材8～128px・石材8～32px、最大8候補、シード、参考画像からの模様の流れの推定・手動方向指定、回転・反転、スケール、密度、変化量、階調、色のまとまり、素材別設定。木材は面・暗い目地・互い違いの縦継ぎ目と線状の階調、石材は方向性のある層・領域で合成します。色のまとまりは最小連結領域の目安（1～6px）で、既に十分つながっている色領域は平坦化しません。
+- マスクを自動推定し、固定・消去ブラシで修正。固定箇所は構造維持度に従って元画像の階調に近づけます。
+- 単独と混在用のシームレス生成、3×3敷き詰めプレビュー。混在用は共通境界を優先するため、境界付近の変化量が抑えられます。
+- 模様と色を分けて保持し、選択素材・ヴァリアントの採用色のみを使用します。個別PNG・セットPNG（スプライトシート）出力または比較元画像への採用が可能です。
+- 現時点は試験機能。生成設定・参考画像・マスクは作業中のセッションに保持され、プロジェクトJSONへの保存は未対応です。
+
+素材パレットの画像抽出アイコンまたは比較元画像の右クリックから画像抽出、各採用色の右クリックまたはダブルクリックから共有カラーピッカーで個別調整が可能。色変更に合わせて曲線を更新し、他の採用色を維持します。Deleteはフォーカス中の素材・採用色・制御点を削除します。色調整のHue Shiftは暗部から明部の色相差を増減します。ネイティブ版のPNG/GPL/JSON出力は毎回保存ダイアログを表示します（プロジェクトのCtrl+S上書きとは独立）。
+
+生成画面では、評価を通過した板材の木目学習と、石材の領域・配色学習のみを選べます。石材は横の連なり、連結重視、局所パターン、層状パターンの4方式です。評価の過程で試した未採用方式は開発用に留めています。
+
+### 参照領域・配色学習 (試験機能)
+石材に対して明暗を3領域に分割し、方向・間隔・隣接模様を学習して新しい領域を生成した後、各領域内に選択パレットの階調を割り当てます。生成方式の「領域・配色学習」を選び、領域方式を自動または手動で設定します。8〜32px対応。参考画像を複数追加した場合は候補ごとに代表画像を選びます。シードにより別の模様になります。元画像の自動固定は行わず、必要に応じて構造マスクを明示的に適用できます。学習用のMinecraftの画像はリポジトリや配布物に含めません。

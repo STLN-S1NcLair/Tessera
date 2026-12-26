@@ -8,7 +8,7 @@ const revision=execFileSync('git',['-C',submodule,'rev-parse','HEAD'],{encoding:
 const dist=path.join(root,'dist');
 fs.mkdirSync(dist,{recursive:true});
 if(fs.realpathSync(dist)!==dist||fs.lstatSync(dist).isSymbolicLink())throw Error('Unexpected dist location');
-for(const file of ['index.html','app.js','tessera.css','sheet-sync.js','selection-sync.js','editor-api.js'])fs.copyFileSync(path.join(root,file),path.join(dist,file));
+for(const file of ['index.html','app.js','tessera.css','sheet-sync.js','selection-sync.js','editor-api.js','texture-relief.js','texture-exemplar.js','texture-learned.js','texture-generator.js','texture-generator.css'])fs.copyFileSync(path.join(root,file),path.join(dist,file));
 const output=path.join(dist,'liner-css');
 // Only replace the generated asset tree; never touch the submodule or project data.
 if(fs.existsSync(output)){

@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="liner-css/css/optimized/layout.css">
 <link rel="stylesheet" href="liner-css/css/optimized/ui.css">
 <link rel="stylesheet" href="tessera.css">
+<link rel="stylesheet" href="texture-generator.css">
 </head>
 <body>
 <main class="workspace">
@@ -26,7 +27,7 @@
 <div class="app docking-workspace">
  <div class="dock-column dock-left" id="dockLeft">
   <section class="dock-pane materials-pane" aria-label="素材パレット">
-    <div class="pane-head"><h2>素材パレット</h2><span class="spacer"></span><button type="button" id="paletteBoardButton" title="パレット一覧">パレット一覧</button><button type="button" id="addGroup" title="新規素材" aria-label="新規素材">＋</button></div>
+    <div class="pane-head"><h2>素材パレット</h2><span class="spacer"></span><button type="button" id="paletteBoardButton" title="パレット一覧">パレット一覧</button><button type="button" id="extractMaterial" title="画像からパレット抽出" aria-label="画像からパレット抽出">抽出</button><button type="button" id="addGroup" title="新規素材" aria-label="新規素材">＋</button></div>
     <div class="material-body">
       <div id="groups"></div>
       <div class="group-actions"><button type="button" id="duplicateGroup">複製</button><button type="button" id="removeGroup">削除</button><button type="button" id="exportGroup">選択項目 GPL</button><button type="button" id="importPalette">GPL読込</button><input id="gplInput" type="file" accept=".gpl,text/plain" hidden></div>
@@ -85,13 +86,20 @@
 <div id="ramp" class="ramp-main" aria-label="生成されたカラー一覧"></div>
           </div>
 
-      <details class="extract-details"><summary>画像からパレット抽出</summary>        <div class="row wrap inline-gap"><label class="small" for="extractCount">抽出色数</label><input id="extractCount" type="number" min="2" max="32" value="7" step="1"><button type="button" id="extractPalette">抽出</button><button type="button" id="extractToGroup">素材行に追加</button></div>
-        <div id="sourcePalette" class="source-palette" aria-label="元画像から抽出した色"></div>
-        <p id="sourceHint" class="tiny quiet-ui">透明ピクセルは対象外。色数を超える場合はOKLabで近い色をまとめます。</p></details>
+
     </div>
   </section>
  </div>
 </div>
+<dialog id="extractDialog" class="palette-board-dialog extraction-dialog" aria-labelledby="extractTitle">
+ <div class="row"><h2 id="extractTitle">画像からパレット抽出</h2><span class="spacer"></span><button type="button" id="extractClose" title="閉じる">×</button></div>
+ <div class="row wrap"><button type="button" id="extractOpen">画像を開く</button><input type="file" id="extractImageInput" accept="image/*" hidden><span class="small" id="extractImageName"></span></div>
+ <canvas id="extractPreview" width="1" height="1" aria-label="抽出する画像"></canvas>
+ <div class="row"><label for="extractCount">抽出色数</label><input id="extractCount" type="number" min="2" max="32" value="7" step="1" data-no-slider><button type="button" id="extractPalette">抽出</button></div>
+ <div id="sourcePalette" class="source-palette" aria-label="元画像から抽出した色"></div><p id="sourceHint" class="tiny quiet-ui"></p>
+ <div class="row"><span class="spacer"></span><button type="button" class="ui-button-primary" id="extractToGroup">素材に追加</button></div>
+</dialog>
+<div class="ui-panel plane-menu" id="sourceContextMenu" role="menu" hidden><button type="button" id="extractFromSource" role="menuitem">画像からパレット抽出</button></div>
 <div class="ui-panel plane-menu" id="planeMenu" role="dialog" aria-label="L-C操作" hidden>
  <div class="row"><label class="small" for="hueMode">Hue Shift 基準</label><select id="hueMode"><option value="none">ブレンドに従う</option><option value="lightness">Lの変化量</option><option value="distance">L-C曲線距離</option></select></div>
  <div class="row"><label class="small" for="chromaView">C表示範囲</label><select id="chromaView"><option value="0.4">0.40 全範囲</option><option value="0.2">0.20</option><option value="0.1">0.10</option><option value="fit">曲線に合わせる</option></select></div>
@@ -107,7 +115,7 @@
 </div>
           <div class="ui-panel plane-menu detail-menu" id="detailMenu" role="dialog" tabindex="-1" aria-labelledby="selectedTitle" hidden>
             <div class="fieldset-title"><span id="selectedTitle">採用色</span><span id="selectedIndex" class="accent"></span></div>
-            <div class="value-field"><div id="selectedFill" class="swatch-current"></div><input id="selectedHex" type="text" aria-label="選択中の色HEX" readonly><button type="button" id="copyHex">コピー</button></div>
+            <div class="value-field"><input id="selectedFill" type="color" aria-label="選択中の採用色を変更" class="swatch-current"><input id="selectedHex" type="text" aria-label="選択中の色HEX"><button type="button" id="copyHex">コピー</button></div>
             <div class="formgrid">
               <label for="sampleT">位置 t (%)</label><input id="sampleT" type="number" min="0" max="100" step="0.1">
               <label for="sampleL">L</label><input id="sampleL" type="number" readonly min="0" max="1" step="0.001">
@@ -121,6 +129,7 @@
  <div class="fieldset-title" id="adjustMenuHead"><span id="adjustMenuTitle">パレット全体を色調整</span><button type="button" id="closeAdjust" class="ui-icon-button" title="閉じる（取消）" aria-label="色調整を閉じて取消">×</button></div>
  <div class="formgrid">
  <label for="adjustH">色相 ΔH (°)</label><input type="number" id="adjustH" min="-360" max="360" step="1" value="0">
+ <label for="adjustHueShift">Hue Shift (°)</label><input type="number" id="adjustHueShift" min="-180" max="180" step="1" value="0" title="暗部から明部の色相差を増減">
  <label for="adjustC">クロマ (%)</label><input type="number" id="adjustC" min="0" max="300" step="5" value="100">
  <label for="adjustL">明度 ΔL (%)</label><input type="number" id="adjustL" min="-100" max="100" step="1" value="0">
  <label for="adjustContrast">コントラスト (%)</label><input type="number" id="adjustContrast" min="0" max="300" step="1" value="100">
@@ -162,5 +171,9 @@
 <script src="sheet-sync.js"></script>
 <script src="selection-sync.js"></script>
 <script src="editor-api.js"></script>
+<script src="texture-relief.js"></script>
+<script src="texture-exemplar.js"></script>
+<script src="texture-learned.js"></script>
+<script src="texture-generator.js"></script>
 </body>
 </html>

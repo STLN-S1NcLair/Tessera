@@ -401,3 +401,14 @@
 #paletteBoardRows.diagonal .palette-board-name{max-width:100%;width:100%;text-align:center;min-height:20px;overflow:hidden;text-overflow:ellipsis}
 .diagonal-swatch-stage{width:var(--diagonal-size);height:var(--diagonal-size);display:flex;align-items:flex-start;justify-content:flex-start;background:transparent}
 .diagonal-swatch-stage canvas{display:block;image-rendering:pixelated;flex:none;background:transparent}
+
+
+/* Material extraction dialog and exact adopted-colour picker. */
+.extraction-dialog { width:min(480px,calc(100vw - 32px)); }
+.extraction-dialog #extractPreview { display:block; width:auto; height:auto; max-width:100%; max-height:220px; min-width:64px; min-height:64px; margin:.5rem auto; image-rendering:pixelated; object-fit:contain; }
+.extraction-dialog #sourcePalette { min-height:28px; padding:.35rem 0; }
+.extraction-dialog #sourcePalette .source-outline-swatch { width:26px; height:26px; min-width:26px; min-height:26px; flex:0 0 26px; }
+.extraction-dialog #extractCount { width:64px; }
+.workspace #detailMenu #selectedFill { width:28px; height:28px; min-width:28px; flex:0 0 28px; padding:0; cursor:pointer; }
+.workspace #detailMenu #selectedFill:disabled { cursor:default; opacity:.75; }
+.workspace #sourceContextMenu { z-index:60; padding:.25rem; }

@@ -13,6 +13,7 @@ Use the running Tessera desktop app as the authoritative palette document. Prefe
 2. Call `get_state` to obtain actual palette IDs, parent/variant relations, source colors, comparison order and revision.
 3. Use `create_palette`, `create_variant`, `edit_palette` or `adjust_palette`. Every mutation requires the most recent `expectedRevision`. Supply HEX values or nodes with L 0–1, C 0–0.4, H degrees, and nondecreasing L. Keep existing samples and outline roles unless the task asks to change them. An outline count of 0 disables generated outlines. Prefer a variant for experimental changes.
 4. For subsequent edits use the returned revision; refresh after manual changes. A revision conflict or timeout is not permission to repeat a mutation blindly: retrieve the latest state, verify what applied, and adapt.
+   For whole-palette adjustment, hueShift is the signed change (degrees) in the dark-to-light hue difference, centered around the midpoint; h is the uniform hue rotation.
 5. Verify resulting `colors` and `outlineColors` from `get_state` or mutation results. Use `set_comparison` to compare selected palette IDs and `get_preview` for pixels if the task calls for visual judgment.
 6. Palette mutations are one Undo step each; `undo`/`redo` follow normal Tessera history. Comparison/source changes are separate view/image operations, not palette Undo.
 

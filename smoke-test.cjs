@@ -197,7 +197,7 @@ const assert=require('node:assert/strict');const path=require('node:path');const
  const fixture=path.join(os.tmpdir(),'tessera-smoke-source.png');fs.writeFileSync(fixture,Buffer.from(pngBase64,'base64'));
  await page.locator('#imageInput').setInputFiles(fixture);await page.waitForTimeout(250);assert.match(await page.locator('#imageInfo').textContent(),/3×2/);
  const imported=await page.evaluate(()=>Array.from(document.querySelector('[data-preview="source"] canvas').getContext('2d').getImageData(0,0,3,2).data));assert.deepEqual(imported.filter((v,i)=>i%4===3),[255,128,0,255,255,255]);
- await page.locator('.extract-details summary').click();await page.click('#extractPalette');await page.waitForTimeout(100);await page.click('#extractToGroup');await page.waitForTimeout(100);assert.match(await page.locator('.group-row.active .group-name').textContent(),/tessera-smoke-source/);
+ await page.click('#extractMaterial');await page.click('#extractPalette');await page.waitForTimeout(100);await page.click('#extractToGroup');await page.waitForTimeout(100);assert.match(await page.locator('.group-row.active .group-name').textContent(),/tessera-smoke-source/);
  await page.click('#saveCandidate');await page.waitForTimeout(200);assert.equal(await page.locator('#previews canvas').count(),3);
  await page.click('#saveCandidate');await page.click('#saveCandidate');await page.waitForTimeout(200);assert.equal(await page.locator('#previews canvas').count(),5);
  // Persistent hierarchy: exact snapshots, independent editing, immediate selection and family-only comparison.

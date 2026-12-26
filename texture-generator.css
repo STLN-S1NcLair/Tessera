@@ -1,0 +1,52 @@
+/* Procedural texture workbench follows the shared UI tokens and pixel preview conventions. */
+.workspace .texture-generator-dialog{--tg-gap:12px;width:min(1320px,calc(100vw - 32px));height:min(900px,calc(100dvh - 40px));max-width:none;max-height:none;margin:auto;padding:0;background:var(--panel);color:var(--ink);border:var(--border-width) solid var(--line);box-shadow:0 18px 60px #0008;overflow:hidden}
+.workspace .texture-generator-dialog[open]{display:flex;flex-direction:column}
+.texture-generator-dialog::backdrop{background:#000a}
+.texture-generator-dialog .tg-head{display:flex;align-items:center;gap:var(--tg-gap);padding:.55rem .8rem;background:var(--bg);border-bottom:1px solid var(--line);flex:none;min-height:46px}
+.texture-generator-dialog .tg-head h2{font-size:1.1rem}
+.texture-generator-dialog #tg-status{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.texture-generator-dialog #tg-close{width:34px;min-width:34px;padding:0;font-size:18px}
+.texture-generator-dialog .tg-workspace{display:grid;grid-template-columns:minmax(270px,310px) minmax(310px,1fr) minmax(235px,290px);flex:1;min-height:0;min-width:0;gap:1px;background:var(--line)}
+.texture-generator-dialog .tg-panel{background:var(--panel);display:flex;flex-direction:column;min-height:0;min-width:0;padding:var(--tg-gap);gap:var(--tg-gap);overflow:auto}
+.texture-generator-dialog .tg-section{display:flex;flex-direction:column;gap:.5rem;padding-bottom:.75rem;border-bottom:1px solid var(--line)}
+.texture-generator-dialog .tg-section:last-child{border-bottom:0;padding-bottom:0}
+.texture-generator-dialog .tg-section h3,.texture-generator-dialog .tg-panel h3{font-size:.9rem;color:var(--ink)}
+.texture-generator-dialog .tg-panel-head{display:flex;align-items:center;min-height:34px;gap:6px}
+.texture-generator-dialog .tg-references{display:flex;flex-direction:column;gap:4px;max-height:160px;overflow:auto}
+.texture-generator-dialog .tg-ref{display:grid;grid-template-columns:32px minmax(0,1fr) 30px;align-items:center;gap:8px;padding:3px 4px;background:var(--bg);border:1px solid var(--line)}
+.texture-generator-dialog .tg-ref canvas{width:32px;height:32px;object-fit:contain}
+.texture-generator-dialog .tg-ref span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px}
+.texture-generator-dialog .tg-ref button{padding:0;min-height:26px;width:26px}
+.texture-generator-dialog .tg-swatches{display:flex;min-height:20px;height:24px;border:1px solid var(--line)}
+.texture-generator-dialog .tg-swatches>i{flex:1;min-width:0}
+.texture-generator-dialog .tg-fields{display:grid;grid-template-columns:92px minmax(0,1fr);gap:5px;align-items:center}
+.texture-generator-dialog .tg-fields>label,.texture-generator-dialog .tg-range>label{font-size:12px;color:var(--muted)}
+.texture-generator-dialog .tg-fields input,.texture-generator-dialog .tg-fields select{width:100%;min-width:0}
+.texture-generator-dialog .tg-range{display:grid;grid-template-columns:minmax(0,1fr) 46px;grid-template-rows:auto auto;align-items:center;gap:0 6px;margin-top:6px}
+.texture-generator-dialog .tg-range>label{grid-column:1;grid-row:1}
+.texture-generator-dialog .tg-range input{grid-column:1/-1;grid-row:2;min-width:0}
+.texture-generator-dialog .tg-range output{grid-column:2;grid-row:1;font-size:11px;color:var(--ink);text-align:right}
+.texture-generator-dialog canvas{image-rendering:pixelated;display:block;background-color:var(--color-bg-2);background-image:conic-gradient(var(--bg) 25%,var(--color-bg-2) 0 50%,var(--bg) 0 75%,var(--color-bg-2) 0);background-size:16px 16px}
+.texture-generator-dialog #tg-mask{width:min(100%,220px);aspect-ratio:1;align-self:center;border:1px solid var(--line);touch-action:none;cursor:crosshair}
+.texture-generator-dialog button[aria-pressed=true]{background:var(--color-bg-2);border-color:var(--accent);color:var(--color-accent-2)}
+.texture-generator-dialog .tg-candidates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:10px;overflow:auto;min-height:0;flex:1}
+.texture-generator-dialog .tg-candidate{display:flex;flex-direction:column;align-items:center;gap:6px;background:var(--bg);border-color:var(--line);padding:8px;min-width:0;font-size:12px}
+.texture-generator-dialog .tg-candidate canvas{width:100%;aspect-ratio:1;max-width:188px}
+.texture-generator-dialog .tg-candidate[aria-pressed=true]{border-color:var(--accent);outline:1px solid var(--accent);outline-offset:-2px}
+.texture-generator-dialog .tg-foot{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;flex:none;border-top:1px solid var(--line);padding-top:8px}
+.texture-generator-dialog #tg-preview,.texture-generator-dialog #tg-detail{width:100%;aspect-ratio:1;border:1px solid var(--line);align-self:center}
+.texture-generator-dialog #tg-detail{max-width:180px}
+.texture-generator-dialog .tg-preview .row button{flex:1}
+@media(max-width:1000px){.texture-generator-dialog .tg-workspace{grid-template-columns:minmax(240px,280px) minmax(270px,1fr) minmax(180px,230px)}.texture-generator-dialog .tg-panel{padding:8px}.texture-generator-dialog .tg-fields{grid-template-columns:80px minmax(0,1fr)}}
+@media(max-width:800px){.texture-generator-dialog .tg-workspace{display:flex;flex-direction:column;overflow:auto}.texture-generator-dialog .tg-panel{flex:none;overflow:visible}.texture-generator-dialog .tg-preview canvas{max-width:300px}.texture-generator-dialog .tg-candidates{grid-template-columns:repeat(4,minmax(0,1fr))}.texture-generator-dialog .tg-section{max-width:none}}
+/* Make candidate tile cards size to their own contents, not the shared pill button height. */
+.texture-generator-dialog .tg-candidates{grid-template-columns:repeat(auto-fit,minmax(128px,1fr));grid-auto-rows:max-content;align-items:start}
+.workspace .texture-generator-dialog button.tg-candidate{height:auto;max-height:none;min-height:0;overflow:hidden;border-radius:var(--ui-radius,4px);padding:8px;display:flex;flex-direction:column}
+.texture-generator-dialog .tg-candidate canvas{width:100%;height:auto;flex:none;aspect-ratio:1;max-width:188px}
+.texture-generator-dialog .tg-candidate span{display:block;flex:none;line-height:1.5}
+@media(max-width:800px){.texture-generator-dialog .tg-candidates{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}}
+@media(min-width:1150px){.texture-generator-dialog .tg-candidates{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+.texture-generator-dialog .tg-candidates.method-compare{grid-template-columns:repeat(4,minmax(0,1fr));}
+.texture-generator-dialog .tg-candidates.method-compare .tg-candidate span{font-size:11px;white-space:normal;text-align:center;line-height:1.3}
+@media(max-width:1100px){.texture-generator-dialog .tg-candidates.method-compare{grid-template-columns:repeat(2,minmax(0,1fr))}}
