@@ -2,10 +2,10 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');const path=require('node:path');const fs=require('node:fs');const os=require('node:os');const {pathToFileURL}=require('node:url');
 (async()=>{
  const candidates=[process.env.CHROMIUM_PATH,chromium.executablePath(),...(process.platform==='win32'?[path.join(process.env['ProgramFiles(x86)']||'C:\\Program Files (x86)','Microsoft','Edge','Application','msedge.exe'),path.join(process.env.PROGRAMFILES||'C:\\Program Files','Google','Chrome','Application','chrome.exe'),path.join(process.env.LOCALAPPDATA||'','Google','Chrome','Application','chrome.exe')]:['/usr/bin/google-chrome','/usr/bin/chromium'])].filter(Boolean);const executablePath=candidates.find(p=>fs.existsSync(p));if(!executablePath)throw Error('Chromium browser unavailable; set CHROMIUM_PATH');const browser=await chromium.launch({executablePath,headless:true,args:['--no-sandbox']});
- const context=await browser.newContext({viewport:{width:1440,height:1000},deviceScaleFactor:2,acceptDownloads:true});
+ const context=await browser.newContext({locale:"ja-JP",viewport:{width:1440,height:1000},deviceScaleFactor:2,acceptDownloads:true});
  const page=await context.newPage();let errors=[];page.on('pageerror',e=>errors.push(e.message));
  const url=process.env.TESSERA_TEST_URL||pathToFileURL(path.join(__dirname,'dist','index.html')).href;await page.goto(url);await page.waitForSelector('#ramp .color-tile');await page.waitForTimeout(250);
- assert.equal(await page.title(),'Tessera | Palette Studio');
+ assert.equal(await page.title(),'Tessera | Palette Studio');assert.equal(await page.locator('html').getAttribute('lang'),'ja');
  await page.evaluate(()=>document.fonts.ready);assert(await page.evaluate(async()=>{const family=getComputedStyle(document.documentElement).fontFamily;const regular=await document.fonts.load('400 14px '+family,'日本語ABC');const bold=await document.fonts.load('700 14px '+family,'日本語ABC');return family.includes('UDEV Gothic 35NFLG')&&regular.length>0&&bold.length>0&&[...regular,...bold].every(f=>f.status==='loaded')}));
  assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('.workspace')).backgroundColor),'rgba(0, 0, 0, 0)');assert.equal(await page.locator('#blend').inputValue(),'OKLCH');assert.equal(await page.locator('#ramp .color-tile').count(),7);
  assert.equal(await page.locator('#groups .group-row').count(),4);assert.equal(await page.locator('#previews canvas').count(),5);

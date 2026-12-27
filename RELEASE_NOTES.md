@@ -1,4 +1,4 @@
-## Tessera v0.6.0
+## Tessera v0.6.1
 
 ### Internationalization
 - Japanese and English UI, including the color picker, palette editor, comparison tools, LIVE controls and experimental texture generator.
@@ -11,8 +11,8 @@
 - Make a variant an independent material without deleting its parent.
 
 ### Downloads
-- **Tessera_0.6.0_x64-setup.exe**: unsigned Windows 10/11 x64 installer; requires Microsoft Edge WebView2.
-- **Tessera-ai-v0.6.0.zip**: skill, local CLI/MCP server, setup guide and MIT license. Requires Node.js 20+ and Tessera with AI ON.
+- **Tessera_0.6.1_x64-setup.exe**: unsigned Windows 10/11 x64 installer; requires Microsoft Edge WebView2.
+- **Tessera-ai-v0.6.1.zip**: skill, local CLI/MCP server, setup guide and MIT license. Requires Node.js 20+ and Tessera with AI ON.
 - **Tessera-bridge-v0.5.1.aseprite-extension**: optional Aseprite extension, also bundled with the installer.
 - **third-party-licenses.zip** and **SHA256SUMS.txt**: notices and checksums.
 
