@@ -63,7 +63,7 @@ async function dispatch(op,args,expectedSession,expiresAt){
  if(op==="get_state"){keys(args,[]);return state()}
  if(projectClosed)fail("Open a project in Tessera first");
  if(op==="get_project"){keys(args,[]);return {revision:revision(),project:projectSnapshot()}}
- if(op==="get_preview"){keys(args,["paletteId"]);if(!source)fail("No texture loaded");const id=args.paletteId??activeId;const data=id==="source"?source.data:recolorGroup(source.data,group(id));return {revision:revision(),width:data.width,height:data.height,png:canvasFromData(data).toDataURL("image/png")}}
+ if(op==="get_preview"){keys(args,["paletteId"]);if(!source)fail("No texture loaded");const id=args.paletteId??activeId;const data=id==="source"?source.data:comparisonImage(source.data,group(id));return {revision:revision(),width:data.width,height:data.height,png:canvasFromData(data).toDataURL("image/png")}}
  guard(args,expectedSession,expiresAt);
  switch(op){
  case "create_palette":{
@@ -71,7 +71,7 @@ async function dispatch(op,args,expectedSession,expiresAt){
    let g;if("colors"in args){if(!Array.isArray(args.colors)||args.colors.length<2||args.colors.length>32)fail("colors must contain 2–32 HEX values");g=groupFromColors(n,args.colors.map(hex))}else{g=makeRamp(n,hex(args.baseHex??"#76646F"));ensureCurve(g)}if(args.patch)patchPalette(g,args.patch);return commitPalette(g,true);
  }
  case "create_variant":{
-   keys(args,["expectedRevision","paletteId","name","patch"]);const old=group(args.paletteId),g=structuredClone(old);g.id=uid();g.parentId=parentOf(old).id;g.name=name(args.name);delete g.legacyOrphan;if(args.patch)patchPalette(g,args.patch);return commitPalette(g,true);
+   keys(args,["expectedRevision","paletteId","name","patch"]);const old=group(args.paletteId),g=structuredClone(old);g.id=uid();for(const r of g.partialRules||[])if(r.targetId===old.id)r.targetId=g.id;g.parentId=parentOf(old).id;g.name=name(args.name);delete g.legacyOrphan;if(args.patch)patchPalette(g,args.patch);return commitPalette(g,true);
  }
  case "edit_palette":{
    keys(args,["expectedRevision","paletteId","patch"]);return commitPalette(patchPalette(structuredClone(group(args.paletteId)),args.patch));

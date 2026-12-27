@@ -4,7 +4,7 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=r
  if(!exe)throw Error("No Chromium available");
  const browser=await chromium.launch({executablePath:exe,headless:true,args:["--no-sandbox"]});
  try{
- const context=await browser.newContext({viewport:{width:1440,height:900},acceptDownloads:true}),page=await context.newPage(),errors=[];
+ const context=await browser.newContext({locale:"ja-JP",viewport:{width:1440,height:900},acceptDownloads:true}),page=await context.newPage(),errors=[];
  page.on("pageerror",e=>errors.push(e.message));
  await page.goto(pathToFileURL(path.join(process.env.TESSERA_TEST_DIST||path.join(__dirname,"dist"),"index.html")).href);
  await page.waitForFunction(()=>window.TesseraTextureGenerator?.instance&&document.querySelectorAll("#previews canvas").length===5);

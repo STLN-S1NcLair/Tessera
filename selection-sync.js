@@ -31,7 +31,7 @@ function mappedCatalog(){
  const ids=new Set([focusedComparison(),originalId(record.paletteId),originalId(pending?.paletteId)].filter(Boolean));
  const palettes=[];
  for(const id of ids){const g=groups.find(v=>v.id===id);if(!g)continue;
-  const r=computeRamp(g),map=buildSourcePaletteMap(comparisonColors,r.colors.map(c=>c.hex),outlineColors(g,r),sourceOutlineColors);
+  const r=computeRamp(g),partial=partialPaletteMapping(g),exact=partial?new Map(partial.entries):null,map=exact?comparisonColors.map(h=>exact.get(h.toUpperCase())||h):buildSourcePaletteMap(comparisonColors,r.colors.map(c=>c.hex),outlineColors(g,r),sourceOutlineColors);
   palettes.push({id:mappedId(g.id),name:fullName(g),colors:map.map((h,i)=>h||comparisonColors[i]),outlines:[]})
  }
  return palettes.length?{format:"TesseraPaletteCatalog",version:1,palettes}:asepriteCatalog();

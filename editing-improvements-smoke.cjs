@@ -1,7 +1,7 @@
 const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),{pathToFileURL}=require("node:url");
 (async()=>{
  const browser=await chromium.launch({executablePath:[process.env.CHROMIUM_PATH,chromium.executablePath(),path.join(process.env["ProgramFiles(x86)"]||"C:\\Program Files (x86)","Microsoft","Edge","Application","msedge.exe")].filter(Boolean).find(p=>fs.existsSync(p)),headless:true,args:["--no-sandbox"]});
- const p=await browser.newPage({viewport:{width:1440,height:1000}});
+ const p=await browser.newPage({locale:"ja-JP",viewport:{width:1440,height:1000}});
  const errors=[],exports=[];p.on("pageerror",e=>errors.push(e.message));
  await p.exposeFunction("testExport",async(cmd,args={})=>{
   if(cmd==="save_generated_file"){exports.push(args);return exports.length===1?null:"C:/fixture/"+args.filename}

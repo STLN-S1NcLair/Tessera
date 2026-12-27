@@ -1,85 +1,51 @@
 # Tessera
 
-Tessera は、ピクセルアートやゲーム用テクスチャの配色制作を支援する独立アプリです。
+[日本語](README.ja.md) | [Download for Windows](https://github.com/STLN-S1NcLair/Tessera/releases)
 
-中心機能は素材別のパレット生成、OKLCH を用いた階調設計、実画像への適用と比較です。Aseprite Bridge による選択範囲のリアルタイム配色も利用できます。
+Tessera is a free, local palette studio for pixel art and game textures. Design color ramps in OKLCH, compare material palettes on actual textures, and recolor an Aseprite selection live. It is open source under the MIT license.
 
-- [設計方針・仕様](DESIGN.md)
-- [初期プロトタイプの操作方法・制約](PROTOTYPE.md)
-## ダウンロード
+## Features
 
-[GitHub Releases](https://github.com/STLN-S1NcLair/Tessera/releases) から Windows x64 用インストーラーを入手できます。試作段階のため重要な制作データは JSON でバックアップしてください。インストーラーは未署名です。
+- Smooth L-C curve editing, independent hue controls and editable sampling positions. OKLCH, RGB and HSV blending.
+- Named material palettes and independent variants; separate outline colors.
+- Extract colors from images and import/export GIMP GPL palettes, JSON projects and PNG palette boards.
+- Drag palettes to texture comparison cards. Compare several materials, or replace only selected source colors with multiple mapping rules per card.
+- Optional live selection synchronization with Aseprite. Source alpha and pixels outside the selection are preserved.
+- Experimental reference-based tile synthesis with stone and plank methods, masks and tiling previews.
+- Optional local CLI/MCP editing for AI-assisted workflows; no cloud service is required.
 
-## デスクトップ版
+## Install and get started
 
-- Tauri 2 + Rust、Vanilla JS、Liner CSS（frame-css）を同梱。外部サーバーなしで実行。
-- 初回ビルドには Node.js、Rust MSVC、Visual Studio C++ Build Tools、WebView2 が必要。
-- `npm run desktop` でフロントエンド生成・コンパイル・起動。
-- `npm run build` と `npm run preview` でローカルのブラウザー確認（127.0.0.1:4389）。
-- npm test で色計算テスト。npm run build と npm run test:browser でブラウザー回帰テスト。
-- 共通デザインは `vendor/frame-css` の Git submodule を参照。ビルド時にそのコミットの liner-css スキル同梱物（CSS、フォント、アイコン、ライセンス）を `dist/liner-css` に取り込みます。Tessera固有の配置は tessera.css に分離。アプリ稼働中は外部サーバーへアクセスしません。
-- 初回クローン後は `git submodule update --init --recursive` で記録済みのバージョンを取得。
-- 最新の frame-css を採用するときは `npm run design:update`（masterを取得して再ビルド）。動作確認後、Tessera側の `vendor/frame-css` の参照コミットをコミットすると、他の環境も同じデザインを再現できます。既定のビルドはネット接続なしでピン留め済みの資材を使用します。
+1. Download the Windows x64 installer from [Releases](https://github.com/STLN-S1NcLair/Tessera/releases). It is unsigned and requires Microsoft Edge WebView2.
+2. Open Tessera. The interface uses Japanese on Japanese systems and English otherwise. Select **System**, **日本語** or **English** in the toolbar, save your project, then restart Tessera to apply the choice.
+3. Open a texture or start with the demo. Choose or create a material palette, edit the L-C curve, and drag palettes onto the comparison area.
+4. Right-click a comparison and choose **Partial replacement** to map specific source colors. Rules are evaluated in order, using exact source RGB values; unmatched pixels and transparency are kept.
+5. Save important work as a JSON project (Ctrl+S). Existing projects remain compatible.
 
-## リリースビルド
-
-Windows x64: `npm ci` の後、`npm run release:windows` で NSIS インストーラーを生成します。出力は `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/`。バージョンと一致する `vX.Y.Z` タグを push すると GitHub Actions がテスト・Windows インストーラーのビルドを行い、インストーラー・Aseprite Bridge・ライセンス文書・SHA256 チェックサムの添付を検証してから自動公開します。通常のブランチ push では公開しません。既に公開済みのリリースは上書きしません。リリース説明は `RELEASE_NOTES.md` と GitHub の自動生成変更履歴を組み合わせます。初回配布用の日本語説明は [docs/releases/v0.2.0.md](docs/releases/v0.2.0.md) を参照してください。
-
-## ライセンス
-
-Tessera 本体は [MIT](LICENSE)。Liner CSS、Tabler Icons、UDEV Gothic および Rust の依存パッケージはそれぞれのライセンスに従います。リリースビルドでは `scripts/collect-licenses.cjs` が第三者ライセンス・正確なバージョンのソース参照を生成し、インストーラーへ同梱します。
-
-## Aseprite Bridge
-
-Bridge 0.5.0 は通常のAseprite選択ツールと連携します。拡張は本体インストーラーにも同梱されますが、AsepriteのExtensionsから手動でインストールし、再起動してください。操作方法・制約は [Aseprite Bridge](aseprite/README.md) を参照してください。
-
-素材パレットの輪郭色は独立した階調として保持され、指定された元画像色のみ輪郭色に変換します。斜めパレットは透明PNGとして出力できます。
-
-## ショートカットキー
-
-| キー | 操作 |
+| Shortcut | Action |
 | --- | --- |
-| Ctrl+S | 現在のファイルに上書き保存（初回は保存先選択） |
-| Ctrl+Shift+S | 名前を付けて保存 |
-| Ctrl+O | プロジェクトを開く |
-| Ctrl+N | 新規プロジェクト（編集中は保存確認） |
-| Ctrl+W | プロジェクトを閉じる（保存確認） |
-| Ctrl+Z | 元に戻す |
-| Ctrl+Y / Ctrl+Shift+Z | やり直す |
-| F2 | 選択した素材・ヴァリアントの名前を変更（素材一覧） |
+| Ctrl+S / Ctrl+Shift+S | Save / Save As |
+| Ctrl+O | Open project |
+| Ctrl+N / Ctrl+W | New / Close project |
+| Ctrl+Z / Ctrl+Y | Undo / Redo |
+| F2 | Rename selected material or variant |
 
-## AIからの操作（CLI / MCP）
+## Aseprite and AI
 
-Tesseraを起動して上部の **AI ON** を有効にすると、現在のプロジェクトがローカルCLIとMCPに公開されます。AI OFFで接続を停止します。起動時はOFFです。AI制御を明示的に許可して起動する場合は、Tesseraの実行ファイルに --ai を渡せます。外部ネットワークやスクリーン操作は使いません。
+Install the optional [Tessera Bridge](aseprite/README.md) from Releases via Aseprite's Extensions preferences. Select an editable RGB cel and region, then click LIVE ON in Tessera. Select a comparison card to assign its colors; change the palette to see updates. LIVE OFF retains the current colors, while Restore restores the captured colors and stops LIVE. Save manually in Aseprite. See the Bridge guide for limits and safety behavior.
 
-- `npm run ai:cli -- status` : 接続確認
-- `npm run ai:cli -- get_state` : 現在のパレット、色、比較・revision
-- `npm run ai:cli -- tools` : すべての操作とJSON引数のスキーマ
-- `npm run ai:mcp` : stdio MCPサーバー（Node.js 20以上）
+For AI editing, turn on **AI ON**, then use the local CLI or MCP tools. The release AI ZIP contains a skill, CLI, MCP server and setup guide. The current CLI requires Node.js 20+; no network service or screen control is needed. See the [Japanese developer guide](README.ja.md#aiからの操作cli--mcp) or [.agents/skills/tessera](.agents/skills/tessera).
 
-CLIとMCPの実体は [.agents/skills/tessera](.agents/skills/tessera/SKILL.md) にあります。Codexのスキルとしても配置できます。MCPホストではNodeをコマンドに指定し、`.agents/skills/tessera/scripts/tessera-mcp.mjs` の絶対パスを引数にします。状態取得後のrevisionを変更多段階の競合防止に使用し、パレット変更はUndo/Redoに対応します。テクスチャは明示指定したPNGのみ取り込め、JSON/PNG出力も指定先のみです。既存ファイルの上書きは明示指定が必要です。
+## Development
 
-MCPの通信は公式の[stdio仕様](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports)に基づき、旧initialize方式と新server/discover方式の両方を扱います。
+Use Node.js, Rust MSVC, Visual Studio C++ Build Tools and WebView2 on Windows.
 
+- `git submodule update --init --recursive` to obtain the pinned frame-css assets.
+- `npm ci`, then `npm run desktop` to build and run; `npm run preview` for local browser preview.
+- `npm test`, `npm run build`, `npm run test:browser` to run tests.
+- English localization is maintained in `locales-en.json` and compiled from the same frontend source; `locale-smoke.cjs` verifies both languages.
+- `npm run release:windows` packages the app. Version-matching vX.Y.Z tags trigger the tested Windows release workflow.
 
-### Standalone AI tools
+[Design](DESIGN.md) · [Prototype notes](PROTOTYPE.md) · [License](LICENSE)
 
-Download **Tessera-ai-v0.5.0.zip** (or the matching future release asset) from [GitHub Releases](https://github.com/STLN-S1NcLair/Tessera/releases). It includes the Tessera skill, CLI, stdio MCP server, setup guide and MIT license. The same skill and scripts are bundled in the Windows installer under `ai/tessera/`. See [AI setup](.agents/skills/tessera/README.md). Node.js 20+ and a running Tessera 0.4.0+ with AI ON are required. No agent configuration is changed automatically.
-
-
-## テクスチャ生成（試作）
-
-ツールバーの「テクスチャ生成」から比較元画像または1～8枚の参考画像を読み込み、石材・鉱物または木材・板材を新規生成します。参考画像の明度分布、方向性、境界密度などを取得し、パターンをプロシージャルに合成します。参考画像の断片を貼り付ける方式ではありません。
-
-- 板材8～128px・石材8～32px、最大8候補、シード、参考画像からの模様の流れの推定・手動方向指定、回転・反転、スケール、密度、変化量、階調、色のまとまり、素材別設定。木材は面・暗い目地・互い違いの縦継ぎ目と線状の階調、石材は方向性のある層・領域で合成します。色のまとまりは最小連結領域の目安（1～6px）で、既に十分つながっている色領域は平坦化しません。
-- マスクを自動推定し、固定・消去ブラシで修正。固定箇所は構造維持度に従って元画像の階調に近づけます。
-- 単独と混在用のシームレス生成、3×3敷き詰めプレビュー。混在用は共通境界を優先するため、境界付近の変化量が抑えられます。
-- 模様と色を分けて保持し、選択素材・ヴァリアントの採用色のみを使用します。個別PNG・セットPNG（スプライトシート）出力または比較元画像への採用が可能です。
-- 現時点は試験機能。生成設定・参考画像・マスクは作業中のセッションに保持され、プロジェクトJSONへの保存は未対応です。
-
-素材パレットの画像抽出アイコンまたは比較元画像の右クリックから画像抽出、各採用色の右クリックまたはダブルクリックから共有カラーピッカーで個別調整が可能。色変更に合わせて曲線を更新し、他の採用色を維持します。Deleteはフォーカス中の素材・採用色・制御点を削除します。色調整のHue Shiftは暗部から明部の色相差を増減します。ネイティブ版のPNG/GPL/JSON出力は毎回保存ダイアログを表示します（プロジェクトのCtrl+S上書きとは独立）。
-
-生成画面では、評価を通過した板材の木目学習と、石材の領域・配色学習のみを選べます。石材は横の連なり、連結重視、局所パターン、層状パターンの4方式です。評価の過程で試した未採用方式は開発用に留めています。
-
-### 参照領域・配色学習 (試験機能)
-石材に対して明暗を3領域に分割し、方向・間隔・隣接模様を学習して新しい領域を生成した後、各領域内に選択パレットの階調を割り当てます。生成方式の「領域・配色学習」を選び、領域方式を自動または手動で設定します。8〜32px対応。参考画像を複数追加した場合は候補ごとに代表画像を選びます。シードにより別の模様になります。元画像の自動固定は行わず、必要に応じて構造マスクを明示的に適用できます。学習用のMinecraftの画像はリポジトリや配布物に含めません。
+Tessera ships bundled third-party notices for Liner CSS, Tabler Icons, UDEV Gothic and Rust dependencies. The experimental generator is an auxiliary tool; it does not include Minecraft assets.

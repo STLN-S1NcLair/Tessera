@@ -1,7 +1,7 @@
 const {chromium}=require("playwright"),assert=require("node:assert/strict"),path=require("node:path"),os=require("node:os"),{pathToFileURL}=require("node:url");
 (async()=>{
  const browser=await chromium.launch({executablePath:[process.env.CHROMIUM_PATH,chromium.executablePath(),path.join(process.env["ProgramFiles(x86)"]||"C:\\Program Files (x86)","Microsoft","Edge","Application","msedge.exe")].filter(Boolean).find(p=>require("node:fs").existsSync(p)),headless:true,args:["--no-sandbox"]});
- const page=await browser.newPage({viewport:{width:1440,height:1000}});const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ const page=await browser.newPage({locale:"ja-JP",viewport:{width:1440,height:1000}});const errors=[];page.on("pageerror",e=>errors.push(e.message));
  await page.goto(pathToFileURL(path.join(__dirname,"dist","index.html")).href);
  await page.waitForSelector("#ramp .color-tile");
  await page.evaluate(()=>{

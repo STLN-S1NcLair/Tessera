@@ -1,7 +1,7 @@
 const {chromium}=require("playwright"),assert=require("node:assert/strict"),path=require("node:path"),os=require("node:os"),{pathToFileURL}=require("node:url");
 (async()=>{
  const browser=await chromium.launch({executablePath:[process.env.CHROMIUM_PATH,chromium.executablePath(),path.join(process.env["ProgramFiles(x86)"]||"C:\\Program Files (x86)","Microsoft","Edge","Application","msedge.exe")].filter(Boolean).find(p=>require("node:fs").existsSync(p)),headless:true,args:["--no-sandbox"]});
- const page=await browser.newPage({viewport:{width:1440,height:1000}});const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ const page=await browser.newPage({locale:"ja-JP",viewport:{width:1440,height:1000}});const errors=[];page.on("pageerror",e=>errors.push(e.message));
  await page.goto(pathToFileURL(path.join(__dirname,"dist","index.html")).href);
  await page.waitForSelector("#ramp .color-tile");assert.equal(await page.locator("#modes button,#countSlider,#outlineCountSlider").count(),0);assert.equal(await page.locator("#outlineCount").inputValue(),"0");assert(await page.evaluate(()=>{const ids=["blend","count","baseColor","outlineCount"];const y=ids.map(id=>document.getElementById(id).getBoundingClientRect().top);return Math.max(...y)-Math.min(...y)<12}));
  await page.evaluate(()=>{
@@ -51,6 +51,23 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),path
  await page.mouse.up();
  assert.equal(await page.locator("#selectionStatus").textContent(),"同期中");
  await page.screenshot({path:path.join(os.tmpdir(),"tessera-docked-live-ui.png")});
+ // Multiple exact partial replacement rules share the same live mapping and visible pixels.
+ await page.locator('.preview-card[data-preview="'+palettes[2]+'"] .partial-settings').click();
+ await page.click("#partialAdd");await page.locator('[data-rule-index="0"] [aria-label="元色 #112233"]').click();
+ await page.locator('select[aria-label="置換先 1"]').selectOption(palettes[0]);
+ await page.click("#partialAdd");await page.locator('[data-rule-index="1"] [aria-label="元色 #778899"]').click();
+ await page.locator('select[aria-label="置換先 2"]').selectOption(palettes[1]);
+ await page.click("#partialClose");
+ await page.waitForFunction(ids=>{
+  const st=Tessera.getState(),p=window.importWrites.at(-1).catalog.palettes.find(p=>p.id==="__tessera_selection:"+ids[2]);
+  const target1=Tessera.computeRamp(st.groups.find(g=>g.id===ids[0])).colors,target2=Tessera.computeRamp(st.groups.find(g=>g.id===ids[1])).colors;
+  return p?.colors[0]===target1[Math.round((target1.length-1)/2)].hex&&p.colors[1]==="#445566"&&p.colors[2]===target2[Math.round((target2.length-1)/2)].hex;
+ },palettes);
+ const partialMatch=await page.evaluate(id=>{
+  const c=document.querySelector('.preview-card[data-preview="'+id+'"] canvas'),ctx=c.getContext("2d"),p=window.importWrites.at(-1).catalog.palettes.find(p=>p.id==="__tessera_selection:"+id);
+  const hex=x=>"#"+Array.from(ctx.getImageData(x,0,1,1).data.slice(0,3),v=>v.toString(16).padStart(2,"0")).join("").toUpperCase();
+  return [hex(0),hex(8),hex(15)].every((h,i)=>h===p.colors[i]);
+ },palettes[2]);assert(partialMatch,"Partial preview and LIVE palette must match exactly");
  await page.click("#selectionRevert");await page.waitForFunction(()=>window.importWrites.some(x=>x.control.action?.type==="revert"));await page.waitForFunction(()=>document.querySelector("#liveSync").textContent==="LIVE ON");
  // No second capture until the next explicit ON.
  assert.equal(await page.evaluate(()=>new Set(window.importWrites.filter(x=>x.control.action?.type==="capture").map(x=>x.control.action.token)).size),1);

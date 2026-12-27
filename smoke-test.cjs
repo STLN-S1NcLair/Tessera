@@ -273,6 +273,21 @@ const assert=require('node:assert/strict');const path=require('node:path');const
  await page.click('#compareTargetButton');await page.locator('[data-compare-mode="family"]').click();await page.keyboard.press('Escape');await page.waitForTimeout(150);assert.deepEqual(await previewIds(),stableOrder);
 
 
+ // Detaching a child preserves its ID, curve, samples, name, parent, siblings and visible comparison order.
+ const detBefore=await page.evaluate(()=>Tessera.getState().groups);
+ const detOrder=await previewIds();
+ await childRow(firstKid.id).click({button:"right"});
+ assert(await page.locator("#detachVariant").isVisible());
+ await page.click("#detachVariant");await page.waitForTimeout(100);
+ let detAfter=await page.evaluate(()=>Tessera.getState().groups);
+ const detached=detAfter.find(g=>g.id===firstKid.id),expectedDetached={...detBefore.find(g=>g.id===firstKid.id)};delete expectedDetached.parentId;delete expectedDetached.legacyOrphan;
+ assert.deepEqual(detached,expectedDetached);assert.deepEqual(detAfter.filter(g=>g.id!==firstKid.id),detBefore.filter(g=>g.id!==firstKid.id));
+ assert.equal(await childRow(firstKid.id).evaluate(e=>e.classList.contains("variant-row")),false);
+ assert.deepEqual(await previewIds(),detOrder);
+ await page.click("#undoEdit");await page.waitForTimeout(100);assert.deepEqual(await page.evaluate(()=>Tessera.getState().groups),detBefore);assert.deepEqual(await previewIds(),detOrder);
+ await page.click("#redoEdit");await page.waitForTimeout(100);assert.equal((await page.evaluate(id=>Tessera.getState().groups.find(g=>g.id===id),firstKid.id)).parentId,undefined);
+ await page.click("#undoEdit");await page.waitForTimeout(100);
+ await childRow(pid).click({button:"right"});assert(!(await page.locator("#detachVariant").isVisible()));await page.locator('[data-compare-mode="family"]').click();await page.keyboard.press("Escape");await page.waitForTimeout(100);assert.deepEqual(await previewIds(),detOrder);
  // Whole-palette adjustment is opened from the heading or existing sample-menu entry.
  const originalAdjust=await getGroup(),initialColors=await page.evaluate(()=>Tessera.getState().colors.map(c=>c.hex));
  const storedBefore=await page.evaluate(()=>localStorage.getItem("tessera.v1"));

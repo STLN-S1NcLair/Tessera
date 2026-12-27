@@ -1,24 +1,19 @@
-## Tessera v0.5.0
+## Tessera v0.6.0
+
+### Internationalization
+- Japanese and English UI, including the color picker, palette editor, comparison tools, LIVE controls and experimental texture generator.
+- Automatically uses Japanese on Japanese systems, English otherwise. Choose a language from the toolbar and restart to apply it.
+- Existing user-authored names and palette projects are preserved.
+- English and Japanese documentation; optional Aseprite Bridge v0.5.1 includes language selection.
 
 ### Palette workflow
-
-- Extract palettes directly from images using the material toolbar or source-texture context menu.
-- Edit individual adopted colors with the shared color picker; the curve adapts while preserving other adopted colors.
-- Delete selected items with Delete and adjust hue-shift intensity in the color adjustment window.
-- Native exports open the save dialog so the destination can be chosen.
-
-### Experimental texture generation
-
-- Generate fresh tile patterns from reference images with the selected material palette.
-- Includes the tuned plank-grain and stone region/shading methods. Stone offers four region styles and automatic reference-based selection.
-- Preview candidate tiles and mixed sets, adjust supported parameters and structure masks, export PNGs or use a candidate as the comparison source.
-- Stone supports 8–32 px; planks support 8–128 px. Generator settings and reference masks are session-only. This is an auxiliary experimental feature, not an automatic guarantee of artistic quality. No Minecraft texture assets are included.
+- Partial replacement: choose specific source image colors or an existing source palette and assign a different target palette or variant. Multiple rules per comparison card, exact RGB matching, first matching rule wins. Works with comparisons, PNG export and LIVE selection sync.
+- Make a variant an independent material without deleting its parent.
 
 ### Downloads
+- **Tessera_0.6.0_x64-setup.exe**: unsigned Windows 10/11 x64 installer; requires Microsoft Edge WebView2.
+- **Tessera-ai-v0.6.0.zip**: skill, local CLI/MCP server, setup guide and MIT license. Requires Node.js 20+ and Tessera with AI ON.
+- **Tessera-bridge-v0.5.1.aseprite-extension**: optional Aseprite extension, also bundled with the installer.
+- **third-party-licenses.zip** and **SHA256SUMS.txt**: notices and checksums.
 
-- **Tessera_0.5.0_x64-setup.exe**: unsigned Windows 10/11 x64 installer; requires Microsoft Edge WebView2.
-- **Tessera-ai-v0.5.0.zip**: skill, CLI, local stdio MCP server, setup guide and MIT license. Requires Node.js 20+ and Tessera with AI ON.
-- **Tessera-bridge-v0.5.0.aseprite-extension**: optional Aseprite extension (unchanged), also bundled with the installer.
-- **third-party-licenses.zip** and **SHA256SUMS.txt**: license notices and checksums.
-
-Back up important project and Aseprite files before updating. Existing palette projects remain supported. MIT license; local/offline workflow.
+Existing palette projects remain supported. Save or back up important work before updating. MIT license; offline/local operation.

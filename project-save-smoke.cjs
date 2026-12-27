@@ -2,7 +2,7 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),path
 (async()=>{
  const b=await chromium.launch({executablePath:[process.env.CHROMIUM_PATH,chromium.executablePath(),path.join(process.env["ProgramFiles(x86)"]||"C:\\Program Files (x86)","Microsoft","Edge","Application","msedge.exe")].filter(Boolean).find(p=>require("node:fs").existsSync(p)),headless:true,args:["--no-sandbox"]});
  try{
-  const p=await b.newPage({viewport:{width:1440,height:1000}});const errors=[];p.on("pageerror",e=>errors.push(e.message));
+  const p=await b.newPage({locale:"ja-JP",viewport:{width:1440,height:1000}});const errors=[];p.on("pageerror",e=>errors.push(e.message));
   await p.goto(pathToFileURL(path.join(__dirname,"dist","index.html")).href);
   await p.waitForFunction(()=>document.querySelectorAll("#previews canvas").length===5);
   assert(await p.evaluate(()=>JSON.stringify(Tessera.getState().groups)===JSON.stringify(DEMO_PROJECT.groups)&&JSON.stringify(Tessera.getState().sourcePalette)===JSON.stringify(DEMO_PROJECT.source.palette)));

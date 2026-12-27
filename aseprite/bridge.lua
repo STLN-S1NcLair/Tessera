@@ -1,5 +1,16 @@
 -- Tessera Bridge: exact, region-bounded RGB palette replacement.
 local Bridge = {}
+local bridgeLocale = "en"
+local function localText(ja,en) return bridgeLocale=="ja" and ja or en end
+local function chooseBridgeLocale(plugin)
+  local saved=plugin.preferences.locale
+  if saved=="ja" or saved=="en" then bridgeLocale=saved;return end
+  local ok,language=pcall(function() return app.preferences.general.language end)
+  if not ok or type(language)~="string" then language=os.getenv("LANG") or "" end
+  bridgeLocale=language:lower():match("^ja") and "ja" or "en"
+end
+
+
 local pc = app.pixelColor
 local function hex(v)
   assert(type(v)=="string" and v:match("^#%x%x%x%x%x%x$"),"Invalid palette color")
@@ -29,7 +40,7 @@ function Bridge.decodeCatalog(raw)
     result[i]={id=p.id,name=p.name,colors=copyColors(p.colors,1,32),outlines=copyColors(p.outlines,0,8)}
   end
   if doc.source then
-    result[#result+1]={id="__source",name="Tessera 元画像の抽出色",colors=copyColors(doc.source,1,32),outlines={},sourceOnly=true}
+    result[#result+1]={id="__source",name=localText("Tessera 元画像の抽出色","Tessera source colors"),colors=copyColors(doc.source,1,32),outlines={},sourceOnly=true}
   end
   return result
 end
@@ -47,7 +58,7 @@ function Bridge.makeMapping(source,target)
   local function assign(from,to)
     local k,v=rgbKey(from),rgbKey(to)
     -- One source RGB cannot safely represent two distinct roles.
-    assert(mapping[k]==nil or mapping[k]==v,"元色が重複し、置換先が異なります: "..from)
+    assert(mapping[k]==nil or mapping[k]==v,localText("元色が重複し、置換先が異なります: ","Duplicate source color has conflicting targets: ")..from)
     mapping[k]=v
   end
   for i,h in ipairs(source.colors) do assign(h,target.colors[mappingRank(i,#source.colors,#target.colors)]) end
@@ -66,9 +77,9 @@ function Bridge.selectionForSlices(slices)
   return selection
 end
 local function eachSelectedPixel(cel,selection,fn)
-  assert(selection and not selection.isEmpty,"対象範囲を選択してください")
+  assert(selection and not selection.isEmpty,localText("対象範囲を選択してください","Select target region"))
   local image=cel.image
-  assert(image.colorMode==ColorMode.RGB,"RGB画像のみ対応しています")
+  assert(image.colorMode==ColorMode.RGB,localText("RGB画像のみ対応しています","Only RGB images are supported"))
   local b,pos=selection.bounds,cel.position
   local x0=math.max(0,b.x-pos.x); local x1=math.min(image.width-1,b.x+b.width-1-pos.x)
   local y0=math.max(0,b.y-pos.y); local y1=math.min(image.height-1,b.y+b.height-1-pos.y)
@@ -96,13 +107,13 @@ function Bridge.extractSource(cel,selection)
     local k=pixelKey(p)
     if not seen[k] then
       seen[k]=true;keys[#keys+1]=k
-      assert(#keys<=32,"抽出色が32色を超えています。素材1種類の範囲を選択するか、Tesseraの元パレットを指定してください。")
+      assert(#keys<=32,localText("抽出色が32色を超えています。素材1種類の範囲を選択するか、Tesseraの元パレットを指定してください。","More than 32 colors. Select one material or specify the Tessera source palette."))
     end
   end)
-  assert(#keys>0,"選択範囲に不透明な色がありません")
+  assert(#keys>0,localText("選択範囲に不透明な色がありません","No opaque colors in selection"))
   table.sort(keys,function(a,b) local x,y=lightness(a),lightness(b);return x==y and a<b or x<y end)
   local colors={};for i,k in ipairs(keys) do colors[i]=string.format("#%06X",k) end
-  return {id="__capture",name="選択範囲の抽出色",colors=colors,outlines={}}
+  return {id="__capture",name=localText("選択範囲の抽出色","Selection colors"),colors=colors,outlines={}}
 end
 function Bridge.plan(cel,selection,mapping)
   local dest=Image(cel.image)
@@ -125,11 +136,11 @@ function Bridge.apply(cel,plan)
 end
 local function getEditableCel()
   local sprite,cel=app.sprite,app.cel
-  assert(sprite and cel and sprite.colorMode==ColorMode.RGB,"RGBスプライトの編集対象セルを選択してください")
-  assert(not cel.layer.isTilemap,"タイルマップは未対応です")
+  assert(sprite and cel and sprite.colorMode==ColorMode.RGB,localText("RGBスプライトの編集対象セルを選択してください","Select an editable RGB sprite cel"))
+  assert(not cel.layer.isTilemap,localText("タイルマップは未対応です","Tilemaps are not supported"))
   local layer=cel.layer
   while layer and layer~=sprite do
-    assert(layer.isEditable and layer.isVisible,"表示中のロックされていないレイヤーを選択してください")
+    assert(layer.isEditable and layer.isVisible,localText("表示中のロックされていないレイヤーを選択してください","Select a visible, unlocked layer"))
     layer=layer.parent
   end
   return sprite,cel
@@ -140,69 +151,69 @@ local function chooseSlices(sprite)
   if #slices==0 then return nil end
   local candidates=slices
   if #slices>24 then
-    local filter=Dialog{title="Tessera | スライス絞り込み"}:entry{id="prefix",label="名前を含む",text=""}:button{id="ok",text="絞り込む"}:button{text="キャンセル"}:show().data
+    local filter=Dialog{title=localText("Tessera | スライス絞り込み","Tessera | Filter slices")}:entry{id="prefix",label=localText("名前を含む","Name contains"),text=""}:button{id="ok",text=localText("絞り込む","Filter")}:button{text=localText("キャンセル","Cancel")}:show().data
     if not filter.ok then return nil end
     candidates={}
     for _,sl in ipairs(slices) do if sl.name:find(filter.prefix,1,true) then candidates[#candidates+1]=sl end end
-    assert(#candidates>0 and #candidates<=24,"1～24件に絞り込んでください")
+    assert(#candidates>0 and #candidates<=24,localText("1～24件に絞り込んでください","Filter to 1–24 results"))
   end
-  local dlg=Dialog{title="Tessera | 対象スライス"}
+  local dlg=Dialog{title=localText("Tessera | 対象スライス","Tessera | Target slices")}
   for i,sl in ipairs(candidates) do
     local r=sl.bounds
     dlg:check{id="slice"..i,text=sl.name.." ("..r.x..","..r.y.." / "..r.width.."x"..r.height..")",selected=false}
     dlg:newrow()
   end
-  dlg:button{id="ok",text="選択"}:button{text="キャンセル"}:show()
+  dlg:button{id="ok",text=localText("選択","Select")}:button{text=localText("キャンセル","Cancel")}:show()
   if not dlg.data.ok then return nil end
   local chosen={};for i,sl in ipairs(candidates) do if dlg.data["slice"..i] then chosen[#chosen+1]=sl end end
-  assert(#chosen>0,"スライスを1つ以上選択してください")
+  assert(#chosen>0,localText("スライスを1つ以上選択してください","Select at least one slice"))
   return Bridge.selectionForSlices(chosen),#chosen
 end
 local function registerRegion()
-  local sprite=assert(app.sprite,"スプライトを開いてください")
-  local sel=sprite.selection;assert(not sel.isEmpty,"矩形で登録する領域を選択してください")
+  local sprite=assert(app.sprite,localText("スプライトを開いてください","Open a sprite"))
+  local sel=sprite.selection;assert(not sel.isEmpty,localText("矩形で登録する領域を選択してください","Select a rectangular region"))
   local r=sel.bounds
-  assert(r.width*r.height<=4194304,"選択範囲が大きすぎます")
+  assert(r.width*r.height<=4194304,localText("選択範囲が大きすぎます","Selection is too large"))
   for y=r.y,r.y+r.height-1 do for x=r.x,r.x+r.width-1 do
-    assert(sel:contains(x,y),"領域登録は矩形1つずつです。離れた選択範囲は一括適用でそのまま使用できます。")
+    assert(sel:contains(x,y),localText("領域登録は矩形1つずつです。離れた選択範囲は一括適用でそのまま使用できます。","Register one rectangular region at a time. Noncontiguous selections can be used with Apply palettes."))
   end end
-  local d=Dialog{title="Tessera | 領域登録"}:entry{id="name",label="名前",text="Tessera "..(#sprite.slices+1)}:button{id="ok",text="登録"}:button{text="キャンセル"}:show().data
+  local d=Dialog{title=localText("Tessera | 領域登録","Tessera | Register region")}:entry{id="name",label=localText("名前","Name"),text="Tessera "..(#sprite.slices+1)}:button{id="ok",text=localText("登録","Register")}:button{text=localText("キャンセル","Cancel")}:show().data
   if not d.ok then return end
-  local name=d.name:match("^%s*(.-)%s*$");assert(name~="","領域名を入力してください")
-  for _,s in ipairs(sprite.slices) do assert(s.name~=name,"同名の領域があります") end
+  local name=d.name:match("^%s*(.-)%s*$");assert(name~="",localText("領域名を入力してください","Enter region name"))
+  for _,s in ipairs(sprite.slices) do assert(s.name~=name,localText("同名の領域があります","A region with that name already exists")) end
   app.transaction("Tessera region",function() local slice=sprite:newSlice(r);slice.name=name end);app.refresh()
 end
 local function showApply(plugin)
   local sprite,cel=getEditableCel()
-  assert(not sprite.selection.isEmpty or #sprite.slices>0,"選択範囲またはスライスが必要です")
-  local pick=Dialog{title="Tessera | パレット読込"}:file{id="path",label="JSON",filename=plugin.preferences.catalog or "",open=true,entry=true,filetypes={"json"}}:button{id="ok",text="読み込む"}:button{text="キャンセル"}:show().data
+  assert(not sprite.selection.isEmpty or #sprite.slices>0,localText("選択範囲またはスライスが必要です","Selection or slices required"))
+  local pick=Dialog{title=localText("Tessera | パレット読込","Tessera | Import palette")}:file{id="path",label="JSON",filename=plugin.preferences.catalog or "",open=true,entry=true,filetypes={"json"}}:button{id="ok",text=localText("読み込む","Import")}:button{text=localText("キャンセル","Cancel")}:show().data
   if not pick.ok then return end
   local list=Bridge.readCatalog(pick.path)
   plugin.preferences.catalog=pick.path
   local sourceOptions,targetOptions,byOption={}, {}, {}
-  local capture="現在の選択範囲から抽出"
+  local capture=localText("現在の選択範囲から抽出","Extract from current selection")
   if not sprite.selection.isEmpty then sourceOptions[1]=capture end
   for i,p in ipairs(list) do
     local label=string.format("%02d  %s (%d+%d)",i,p.name,#p.outlines,#p.colors)
     byOption[label]=p;sourceOptions[#sourceOptions+1]=label
     if not p.sourceOnly then targetOptions[#targetOptions+1]=label end
   end
-  local scopes={};if not sprite.selection.isEmpty then scopes[#scopes+1]="現在の選択範囲" end
-  if #sprite.slices>0 then scopes[#scopes+1]="スライスを複数指定" end
-  local dlg=Dialog{title="Tessera | 一括適用"}
-  dlg:combobox{id="from",label="置換元",options=sourceOptions,option=sourceOptions[1]}
-  dlg:combobox{id="to",label="置換先",options=targetOptions,option=targetOptions[1]}
-  dlg:combobox{id="scope",label="対象",options=scopes,option=scopes[1]}
-  dlg:label{text="現在のレイヤー・フレームだけ編集します。"}
-  dlg:button{id="ok",text="確認"}:button{text="キャンセル"}:show()
+  local scopes={};if not sprite.selection.isEmpty then scopes[#scopes+1]=localText("現在の選択範囲","Current selection") end
+  if #sprite.slices>0 then scopes[#scopes+1]=localText("スライスを複数指定","Select multiple slices") end
+  local dlg=Dialog{title=localText("Tessera | 一括適用","Tessera | Apply palettes")}
+  dlg:combobox{id="from",label=localText("置換元","Source palette"),options=sourceOptions,option=sourceOptions[1]}
+  dlg:combobox{id="to",label=localText("置換先","Target palette"),options=targetOptions,option=targetOptions[1]}
+  dlg:combobox{id="scope",label=localText("対象","Target"),options=scopes,option=scopes[1]}
+  dlg:label{text=localText("現在のレイヤー・フレームだけ編集します。","Only the current layer and frame will be edited.")}
+  dlg:button{id="ok",text=localText("確認","Review")}:button{text=localText("キャンセル","Cancel")}:show()
   local d=dlg.data;if not d.ok then return end
   local from=d.from==capture and Bridge.extractSource(cel,sprite.selection) or byOption[d.from]
-  local to=assert(byOption[d.to],"置換先を選択してください")
+  local to=assert(byOption[d.to],localText("置換先を選択してください","Choose target palette"))
   local sel,n
-  if d.scope=="現在の選択範囲" then sel=sprite.selection else sel,n=chooseSlices(sprite);if not sel then return end end
+  if d.scope==localText("現在の選択範囲","Current selection") then sel=sprite.selection else sel,n=chooseSlices(sprite);if not sel then return end end
   local plan=Bridge.plan(cel,sel,Bridge.makeMapping(from,to))
-  if plan.changed==0 then app.alert("変更される色がありません。置換元と対象範囲を確認してください。");return end
-  local confirm=app.alert{title="Tessera | 一括適用",text={from.name.." → "..to.name,(n and n.." 領域 / " or "").."変更: "..plan.changed.." px","一致しない色は変更しません。保存は行いません。"},buttons={"適用","キャンセル"}}
+  if plan.changed==0 then app.alert(localText("変更される色がありません。置換元と対象範囲を確認してください。","No colors will change. Check source and target region."));return end
+  local confirm=app.alert{title=localText("Tessera | 一括適用","Tessera | Apply palettes"),text={from.name.." → "..to.name,(n and n..localText(" 領域 / "," regions / ") or "")..localText("変更: ","Changed: ")..plan.changed.." px",localText("一致しない色は変更しません。保存は行いません。","Unmatched colors are preserved. No automatic save.")},buttons={localText("適用","Apply"),localText("キャンセル","Cancel")}}
   if confirm==1 then Bridge.apply(cel,plan) end
 end
 local function protect(fn)
@@ -212,24 +223,24 @@ end
 -- Live sessions keep an immutable source image and an exact last-applied image.
 -- Each independently assigned region is evaluated against the original pixels.
 function Bridge.newLiveState(cel)
-  assert(cel.image.width*cel.image.height<=4194304,"同期対象が大きすぎます")
+  assert(cel.image.width*cel.image.height<=4194304,localText("同期対象が大きすぎます","Sync target too large"))
   return {base=Image(cel.image),expected=Image(cel.image),position=Point(cel.position.x,cel.position.y),bindings={},occupied=Selection()}
 end
 function Bridge.assertLiveUnchanged(state,cel)
   assert(cel.position.x==state.position.x and cel.position.y==state.position.y and cel.image:isEqual(state.expected),
-    "画像が編集またはUndoされました。上書きを防ぐため同期を停止しました。")
+    localText("画像が編集またはUndoされました。上書きを防ぐため同期を停止しました。","Image changed or was undone. Sync stopped to prevent overwriting."))
 end
 function Bridge.addLiveBinding(state,selection,source,targetId)
-  assert(#state.bindings<128,"最大128件まで登録できます")
-  assert(not selection.isEmpty,"対象領域がありません")
+  assert(#state.bindings<128,localText("最大128件まで登録できます","Up to 128 regions"))
+  assert(not selection.isEmpty,localText("対象領域がありません","No target region"))
   local copy=Selection();copy:add(selection)
   local overlap=Selection();overlap:add(copy);overlap:intersect(state.occupied)
-  assert(overlap.isEmpty,"登録済み領域と重なっています")
+  assert(overlap.isEmpty,localText("登録済み領域と重なっています","Overlaps a registered region"))
   local pixels={}
   eachSelectedPixel({image=state.base,position=state.position},copy,function(x,y,p)
     pixels[#pixels+1]={x=x,y=y,p=p,key=pixelKey(p)}
   end)
-  assert(#pixels>0,"選択範囲に画像がありません")
+  assert(#pixels>0,localText("選択範囲に画像がありません","No image in selection"))
   state.occupied:add(copy)
   state.bindings[#state.bindings+1]={pixels=pixels,source=source,targetId=targetId,selection=copy}
 end
@@ -238,7 +249,7 @@ function Bridge.updateLive(state,cel,list)
   local byId={};for _,p in ipairs(list) do byId[p.id]=p end
   local maps={}
   for i,b in ipairs(state.bindings) do
-    local target=assert(byId[b.targetId],"同期先のパレットがありません")
+    local target=assert(byId[b.targetId],localText("同期先のパレットがありません","Sync target palette missing"))
     maps[i]=Bridge.makeMapping(b.source,target)
   end
   local out=Image(state.base)
@@ -260,12 +271,12 @@ function Bridge.restoreLive(state,cel)
   state.expected=Image(cel.image);app.refresh();return true
 end
 function Bridge.readLive(path)
-  local f=assert(io.open(path,"rb"),"Tessera LIVE ファイルがありません")
+  local f=assert(io.open(path,"rb"),localText("Tessera LIVE ファイルがありません","Tessera LIVE file not found"))
   local raw=f:read(2097153);f:close()
   assert(raw and #raw<=2097152,"Invalid live snapshot")
   local doc=json.decode(raw)
   assert(doc.format=="TesseraLive" and doc.version==1 and type(doc.session)=="string","Invalid live snapshot")
-  assert(doc.active==true and type(doc.timestamp)=="number" and math.abs(os.time()-doc.timestamp)<=15,"Tessera LIVE が停止しています")
+  assert(doc.active==true and type(doc.timestamp)=="number" and math.abs(os.time()-doc.timestamp)<=15,localText("Tessera LIVE が停止しています","Tessera LIVE is stopped"))
   return doc.session,Bridge.decodeCatalog(json.encode(doc.catalog))
 end
 
@@ -293,7 +304,7 @@ function Bridge.findLiveCandidates(paths)
   return result
 end
 local function chooseLivePath(plugin)
-  local manual="ファイルを手動で選択..."
+  local manual=localText("ファイルを手動で選択...","Choose file manually...")
   while true do
     local paths={}
     local standard=Bridge.defaultLivePath()
@@ -307,13 +318,13 @@ local function chooseLivePath(plugin)
       options[#options+1]=label;byLabel[label]=c
     end
     options[#options+1]=manual
-    local d=Dialog{title="Tessera | LIVE 接続先"}
-      :label{text=#candidates==0 and "同期中のTesseraがありません。TesseraでLIVEを開始してください。" or "同期先を選択してください。"}
-      :combobox{id="candidate",label="接続先",options=options,option=options[1]}
-      :button{id="ok",text="接続"}:button{id="refresh",text="再検索"}:button{text="キャンセル"}:show().data
+    local d=Dialog{title=localText("Tessera | LIVE 接続先","Tessera | LIVE connection")}
+      :label{text=#candidates==0 and localText("同期中のTesseraがありません。TesseraでLIVEを開始してください。","No Tessera sync found. Start LIVE in Tessera.") or localText("同期先を選択してください。","Choose sync target.")}
+      :combobox{id="candidate",label=localText("接続先","Connection"),options=options,option=options[1]}
+      :button{id="ok",text=localText("接続","Connect")}:button{id="refresh",text=localText("再検索","Refresh")}:button{text=localText("キャンセル","Cancel")}:show().data
     if d.ok then
       if d.candidate~=manual then return byLabel[d.candidate].path end
-      local file=Dialog{title="Tessera | LIVE ファイル指定"}:file{id="path",label="同期ファイル",filename=remembered or standard or "",open=true,entry=true,filetypes={"json"}}:button{id="ok",text="接続"}:button{text="キャンセル"}:show().data
+      local file=Dialog{title=localText("Tessera | LIVE ファイル指定","Tessera | LIVE file")}:file{id="path",label=localText("同期ファイル","Sync file"),filename=remembered or standard or "",open=true,entry=true,filetypes={"json"}}:button{id="ok",text=localText("接続","Connect")}:button{text=localText("キャンセル","Cancel")}:show().data
       if file.ok then return file.path end
       return nil
     end
@@ -326,7 +337,7 @@ local function closeLive(restore)
   local s=live;if not s then return end
   if restore then
     local _,cel=getEditableCel()
-    assert(app.sprite==s.sprite and cel==s.cel,"同期対象のセルを選択してください")
+    assert(app.sprite==s.sprite and cel==s.cel,localText("同期対象のセルを選択してください","Choose the cel to synchronize"))
     Bridge.restoreLive(s.state,cel)
   end
   live=nil;s.timer:stop()
@@ -339,11 +350,11 @@ local function liveTick(s)
   if live~=s or s.busy then return end
   local found=false;for _,sprite in ipairs(app.sprites) do if sprite==s.sprite then found=true end end
   if not found then closeLive(false);return end
-  if app.sprite~=s.sprite or app.cel~=s.cel then liveStatus(s,"対象セルを選択すると再開");return end
+  if app.sprite~=s.sprite or app.cel~=s.cel then liveStatus(s,localText("対象セルを選択すると再開","Select target cel to resume"));return end
   local ok,session,list=pcall(Bridge.readLive,s.path)
-  if not ok then liveStatus(s,"Tessera LIVE の再開待ち");return end
+  if not ok then liveStatus(s,localText("Tessera LIVE の再開待ち","Waiting for Tessera LIVE to resume"));return end
   if session~=s.session then
-    liveStatus(s,"新しい接続です。再登録してください");s.timer:stop();return
+    liveStatus(s,localText("新しい接続です。再登録してください","New connection. Register regions again."));s.timer:stop();return
   end
   local success,err=pcall(function()
     local _,cel=getEditableCel()
@@ -351,15 +362,15 @@ local function liveTick(s)
     local parts={};for _,p in ipairs(list) do parts[#parts+1]=p.id..":"..table.concat(p.colors,",")..":"..table.concat(p.outlines,",") end
     local signature=table.concat(parts,";")
     if signature~=s.last then Bridge.updateLive(s.state,cel,list);s.last=signature end
-    liveStatus(s,"同期中 / "..#s.state.bindings.." 件")
+    liveStatus(s,localText("同期中 / ","Syncing / ")..#s.state.bindings..localText(" 件"," items"))
   end)
-  if not success then s.timer:stop();liveStatus(s,"停止: "..tostring(err)) end
+  if not success then s.timer:stop();liveStatus(s,localText("停止: ","Stopped: ")..tostring(err)) end
 end
 local function addLiveRegion(plugin)
   local sprite,cel=getEditableCel()
   local s=live
   if s then
-    assert(s.sprite==sprite and s.cel==cel,"既存の同期と同じセルを選択してください")
+    assert(s.sprite==sprite and s.cel==cel,localText("既存の同期と同じセルを選択してください","Select the same cel as the existing sync"))
     Bridge.assertLiveUnchanged(s.state,cel)
   end
   local path=s and s.path
@@ -368,31 +379,31 @@ local function addLiveRegion(plugin)
     if not path then return end
   end
   local session,list=Bridge.readLive(path)
-  if s then assert(session==s.session,"Tessera LIVE の接続が変更されました") end
+  if s then assert(session==s.session,localText("Tessera LIVE の接続が変更されました","Tessera LIVE connection changed")) end
   local targets,sources,byLabel={}, {}, {}
-  local capture="対象領域の元色を抽出"
+  local capture=localText("対象領域の元色を抽出","Extract source colors from target")
   sources[1]=capture
   for i,p in ipairs(list) do
     local label=string.format("%02d  %s (%d+%d)",i,p.name,#p.outlines,#p.colors)
     byLabel[label]=p;sources[#sources+1]=label
     if not p.sourceOnly then targets[#targets+1]=label end
   end
-  local scopes={};if not sprite.selection.isEmpty then scopes[#scopes+1]="現在の選択範囲" end
-  if #sprite.slices>0 then scopes[#scopes+1]="複数スライス" end
-  assert(#scopes>0,"選択範囲またはスライスを用意してください")
-  local d=Dialog{title="Tessera | LIVE 領域追加"}
-    :combobox{id="from",label="元色",options=sources,option=sources[1]}
-    :combobox{id="to",label="同期先",options=targets,option=targets[1]}
-    :combobox{id="scope",label="領域",options=scopes,option=scopes[1]}
-    :label{text="このセルを自動更新します。保存は手動です。"}
-    :button{id="ok",text="同期開始"}:button{text="キャンセル"}:show().data
+  local scopes={};if not sprite.selection.isEmpty then scopes[#scopes+1]=localText("現在の選択範囲","Current selection") end
+  if #sprite.slices>0 then scopes[#scopes+1]=localText("複数スライス","Multiple slices") end
+  assert(#scopes>0,localText("選択範囲またはスライスを用意してください","Prepare a selection or slices"))
+  local d=Dialog{title=localText("Tessera | LIVE 領域追加","Tessera | Add LIVE region")}
+    :combobox{id="from",label=localText("元色","Source color"),options=sources,option=sources[1]}
+    :combobox{id="to",label=localText("同期先","Sync target"),options=targets,option=targets[1]}
+    :combobox{id="scope",label=localText("領域","Region"),options=scopes,option=scopes[1]}
+    :label{text=localText("このセルを自動更新します。保存は手動です。","This cel updates automatically. Save manually.")}
+    :button{id="ok",text=localText("同期開始","Start sync")}:button{text=localText("キャンセル","Cancel")}:show().data
   if not d.ok then return end
   local sel
-  if d.scope=="現在の選択範囲" then sel=sprite.selection else sel=chooseSlices(sprite);if not sel then return end end
+  if d.scope==localText("現在の選択範囲","Current selection") then sel=sprite.selection else sel=chooseSlices(sprite);if not sel then return end end
   local state=s and s.state or Bridge.newLiveState(cel)
   Bridge.assertLiveUnchanged(state,cel)
   local src=d.from==capture and Bridge.extractSource({image=state.base,position=state.position},sel) or byLabel[d.from]
-  local dst=assert(byLabel[d.to],"同期先を選択してください")
+  local dst=assert(byLabel[d.to],localText("同期先を選択してください","Choose sync target"))
   Bridge.makeMapping(src,dst)
   Bridge.addLiveBinding(state,sel,src,dst.id)
   if s then s.last=nil;liveTick(s);return end
@@ -401,12 +412,12 @@ local function addLiveRegion(plugin)
   live=s
   s.timer=Timer{interval=0.5,ontick=function() liveTick(s) end}
   s.dialog=Dialog{title="Tessera LIVE",onclose=function()if live==s then live=nil;s.timer:stop() end end}
-  s.dialog:label{id="status",text="接続中"}
-    :button{text="領域追加",onclick=function()
+  s.dialog:label{id="status",text=localText("接続中","Connected")}
+    :button{text=localText("領域追加","Add region"),onclick=function()
       s.busy=true;protect(function() addLiveRegion(plugin) end);s.busy=false;liveTick(s)
     end}
-    :button{text="確定して停止",onclick=function()closeLive(false)end}
-    :button{text="元に戻して停止",onclick=function()protect(function()closeLive(true)end)end}
+    :button{text=localText("確定して停止","Apply and stop"),onclick=function()closeLive(false)end}
+    :button{text=localText("元に戻して停止","Restore and stop"),onclick=function()protect(function()closeLive(true)end)end}
     :show{wait=false}
   s.timer:start();liveTick(s)
 end
@@ -983,7 +994,7 @@ local function checkImportPixels(sprite,entry)
   return cel
 end
 function Bridge.captureImport(sprite,cel,selection,imports,prefix)
-  assert(#imports<64,"Maximum 64 imported selections");assert(selection and not selection.isEmpty,"Asepriteで範囲を選択してください")
+  assert(#imports<64,"Maximum 64 imported selections");assert(selection and not selection.isEmpty,localText("Asepriteで範囲を選択してください","Select a region in Aseprite"))
   local b=selection.bounds;local pos=cel.position;local im=cel.image
   local x0=math.max(0,b.x);local y0=math.max(0,b.y)
   local x1=math.min(sprite.width-1,b.x+b.width-1)
@@ -1120,7 +1131,7 @@ local function managedPoll(overridePath)
       if ok and sprite==s.sprite and (c.regionTool or c.importTool or cel==s.cel) then status.layer=cel.layer.name;status.ready=true;status.selectionReady=not sprite.selection.isEmpty;status.frame=cel.frame.frameNumber end
     else status.phase="closed" end
   end
-  if live then status.ready=false;status.phase="manual";status.error="Asepriteの手動LIVEを停止してください" end
+  if live then status.ready=false;status.phase="manual";status.error=localText("Asepriteの手動LIVEを停止してください","Stop manual LIVE in Aseprite") end
   if target and not live then
     local current=status.ready and c.docToken==s.docToken
     local success,err=pcall(function()
@@ -1175,16 +1186,16 @@ local function managedPoll(overridePath)
       end
       if c.mode=="restore" or c.mode=="commit" then
         if not s.state then status.phase="stopped";status.ack=c.revision;return end
-        if c.mode=="restore" then assert(current,"対象セルを選択してください");Bridge.restoreLive(s.state,cel) end
+        if c.mode=="restore" then assert(current,localText("対象セルを選択してください","Select target cel"));Bridge.restoreLive(s.state,cel) end
         s.state=nil;s.locked=false;s.imageSent=false;s.signature=nil;s.conflict=false;os.remove(prefix..".png");status.phase="stopped";status.ack=c.revision
         return
       end
       if c.mode~="preview" and c.mode~="apply" then return end
       assert(request.active==true,"Tessera LIVE stopped")
-      assert(current,"対象のドキュメントが変更されました")
-      assert(sprite.width* sprite.height<=4194304,"画像が大きすぎます")
+      assert(current,localText("対象のドキュメントが変更されました","Target document changed"))
+      assert(sprite.width* sprite.height<=4194304,localText("画像が大きすぎます","Image is too large"))
       if not s.state then s.state=Bridge.newLiveState(cel);s.locked=true end
-      assert(not s.conflict,"画像が編集されました。確定停止して再接続してください")
+      assert(not s.conflict,localText("画像が編集されました。確定停止して再接続してください","Image was edited. Apply and stop, then reconnect."))
       local unchanged,changeErr=pcall(Bridge.assertLiveUnchanged,s.state,cel)
       if not unchanged then s.conflict=true;error(changeErr) end
       if not s.imageSent then
@@ -1224,9 +1235,15 @@ local function startManaged()
 end
 
 function init(plugin)
+  chooseBridgeLocale(plugin)
+  plugin:newCommand{id="TesseraLanguage",title="Tessera: Language / 言語",group="file_scripts",onclick=function()
+    local d=Dialog{title="Tessera: Language / 言語"}:combobox{id="locale",label="Language",options={"English","日本語"},option=bridgeLocale=="ja" and "日本語" or "English"}:button{id="ok",text="OK"}:show().data
+    if d and d.ok then bridgeLocale=d.locale=="日本語" and "ja" or "en";plugin.preferences.locale=bridgeLocale;app.alert(localText("メニュー名には再起動後に反映されます。","Restart Aseprite to update command names.")) end
+  end}
+
   startManaged()
   plugin:newCommand{id="TesseraRemoveOldGuides",title="Tessera: remove old region guides",group="file_scripts",onenabled=function()return app.sprite~=nil end,onclick=function()protect(function()Bridge.setRegionGuides(app.sprite,false)end)end}
-  plugin:newCommand{id="TesseraApplyPalette",title="Tessera: パレット一括適用",group="file_scripts",onenabled=function()return app.sprite~=nil and app.cel~=nil end,onclick=function()protect(function()showApply(plugin)end)end}
+  plugin:newCommand{id="TesseraApplyPalette",title=localText("Tessera: パレット一括適用","Tessera: Apply palettes"),group="file_scripts",onenabled=function()return app.sprite~=nil and app.cel~=nil end,onclick=function()protect(function()showApply(plugin)end)end}
 end
 function exit(plugin) dropImports(managed);if regionRearm then regionRearm:stop() end;regionToolSprite=nil;if managedTimer then managedTimer:stop() end;cleanupManagedFiles();closeLive(false) end
 return Bridge

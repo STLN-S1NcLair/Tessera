@@ -4,7 +4,7 @@ const exec=promisify(execFile);
  const temp=await fsp.mkdtemp(path.join(os.tmpdir(),"tessera-ai-smoke-")),base=path.join(temp,"net.st1n.tessera","editor-api"),env={...process.env,LOCALAPPDATA:temp};let session=null,child=null;
  const scripts=path.resolve(".agents/skills/tessera/scripts"),cli=path.join(scripts,"tessera-cli.mjs");
  const browser=await chromium.launch({executablePath:[process.env.CHROMIUM_PATH,chromium.executablePath(),path.join(process.env["ProgramFiles(x86)"]||"C:\\Program Files (x86)","Microsoft","Edge","Application","msedge.exe")].filter(Boolean).find(p=>fs.existsSync(p)),headless:true,args:["--no-sandbox"]});
- const p=await browser.newPage({viewport:{width:1440,height:1000}});
+ const p=await browser.newPage({locale:"ja-JP",viewport:{width:1440,height:1000}});
  const errors=[];p.on("pageerror",e=>errors.push(e.message));
  async function heartbeat(){const file=path.join(base,"session.json"),tmp=file+".tmp";await fsp.writeFile(tmp,JSON.stringify({protocol:1,session,pid:123,updatedAt:Date.now()}));await fsp.rename(tmp,file)}
  await p.exposeFunction("testNative",async(cmd,args={})=>{
